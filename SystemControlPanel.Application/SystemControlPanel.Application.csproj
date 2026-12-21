@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SystemControlPanel.Application</RootNamespace>
+    <AssemblyName>SystemControlPanel.Application</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SystemControlPanel.Domain\SystemControlPanel.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

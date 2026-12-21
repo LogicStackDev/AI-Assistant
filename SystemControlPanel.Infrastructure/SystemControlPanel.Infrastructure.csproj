@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SystemControlPanel.Infrastructure</RootNamespace>
+    <AssemblyName>SystemControlPanel.Infrastructure</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="Serilog" Version="4.4.2" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SystemControlPanel.Application\SystemControlPanel.Application.csproj" />
+    <ProjectReference Include="..\SystemControlPanel.Domain\SystemControlPanel.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

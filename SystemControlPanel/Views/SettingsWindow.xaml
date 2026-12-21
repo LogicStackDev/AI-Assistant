@@ -1,0 +1,312 @@
+<Window x:Class="SystemControlPanel.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройки — ИИ-ассистент"
+        Width="720" Height="700" MinWidth="620" MinHeight="540"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize"
+        Background="{StaticResource PageBrush}">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource NavyBrush}" Padding="18,12">
+            <StackPanel>
+                <TextBlock Text="Настройки" Foreground="White" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock Text="Изменения применяются после нажатия «Сохранить»" Foreground="#9EABBD" FontSize="11" Margin="0,2,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <TabControl x:Name="SettingsTabs" Grid.Row="1" Margin="12,10,12,6" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}">
+
+            <!-- ================= Провайдер и модель ================= -->
+            <TabItem Header="Провайдер и модель">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
+                    <StackPanel>
+                        <TextBlock Text="API-ключ DeepSeek" Style="{StaticResource SectionTitleStyle}"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,0,0,6"
+                                   Text="Ключ хранится только в Windows Credential Manager и никогда не записывается в файлы настроек, историю или логи."/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0">
+                                <PasswordBox x:Name="KeyPasswordBox" Height="30" PasswordChanged="OnKeyPasswordChanged"/>
+                                <TextBox x:Name="KeyTextBox" Height="30" Visibility="Collapsed" TextChanged="OnKeyTextChanged"/>
+                            </Grid>
+                            <CheckBox x:Name="ShowKeyCheckBox" Grid.Column="1" Content="Показать" Margin="10,0,0,0" VerticalAlignment="Center" Checked="OnShowKeyChecked" Unchecked="OnShowKeyChecked"/>
+                        </Grid>
+                        <TextBlock Text="{Binding KeyStatusText}" Style="{StaticResource HintTextStyle}" Margin="0,5,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Проверить подключение" Command="{Binding CheckConnectionCommand}" Style="{StaticResource GhostButtonStyle}" Padding="12,5"/>
+                            <Button Content="Удалить ключ" Command="{Binding DeleteKeyCommand}" Style="{StaticResource GhostButtonStyle}" Margin="8,0,0,0" Padding="12,5"/>
+                            <TextBlock Text="Проверка сохраняет введённый ключ и адрес API." Style="{StaticResource HintTextStyle}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ConnectionStatus}" Visibility="{Binding ConnectionStatusVisibility}" Foreground="{Binding ConnectionStatusBrush}"
+                                   FontSize="11.5" TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+                        <TextBlock Text="Адрес API" Style="{StaticResource FieldLabelStyle}" Margin="0,14,0,3"/>
+                        <TextBox Text="{Binding Settings.BaseUrl, UpdateSourceTrigger=PropertyChanged}" Height="30"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,3,0,0"
+                                   Text="Только HTTPS. По умолчанию: https://api.deepseek.com. Допускается адрес OpenAI-совместимого шлюза."/>
+
+                        <TextBlock Text="Модель" Style="{StaticResource FieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding SelectedModel, Mode=TwoWay}" Height="30"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,3,0,0"
+                                   Text="По умолчанию deepseek-flash. Альтернатива — deepseek-v4-pro. После проверки подключения список доступных моделей обновляется из API."/>
+
+                        <TextBlock Text="Язык ответа" Style="{StaticResource FieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding ResponseLanguages}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Settings.ResponseLanguage, Mode=TwoWay}" Height="30"/>
+
+                        <CheckBox Content="Режим размышления модели (thinking): ответы подробнее, но дороже и медленнее" IsChecked="{Binding Settings.ThinkingEnabled}"
+                                  Margin="0,14,0,0"/>
+
+                        <TextBlock Text="Контекст диалога" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,2"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider Grid.Column="0" Minimum="0" Maximum="50" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding ContextMessagesValue}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding ContextMessagesText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
+                                   Text="Сколько последних сообщений пользователя и ассистента отправлять модели вместе с новым вопросом."/>
+
+                        <TextBlock Text="Системный промпт" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding Settings.SystemPrompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 Height="120" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Padding="7,5"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= Горячие клавиши ================= -->
+            <TabItem Header="Горячие клавиши">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
+                    <StackPanel MaxWidth="520" HorizontalAlignment="Left">
+                        <TextBlock Text="Глобальные сочетания" Style="{StaticResource SectionTitleStyle}"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,0,0,10"
+                                   Text="Сочетания работают, когда окно ассистента не в фокусе. Формат: Ctrl+Shift+Alt+1, Ctrl+Shift+S, Alt+F2. Нужен хотя бы один модификатор (Ctrl, Alt, Shift, Win) и ровно одна клавиша. Горячая клавиша скриншота сразу отправляет кадр в модель; кнопка «Скриншот» на панели только прикрепляет его к вопросу."/>
+
+                        <TextBlock Text="Снимок экрана и немедленная отправка в модель" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding Settings.HotkeyScreenshot, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
+
+                        <TextBlock Text="Включить / остановить прослушивание" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding Settings.HotkeyToggleListening, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
+
+                        <TextBlock Text="Показать / скрыть панель" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding Settings.HotkeyTogglePanel, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
+
+                        <TextBlock Text="Прокрутка чата вверх" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding Settings.HotkeyScrollUp, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
+
+                        <TextBlock Text="Прокрутка чата вниз" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding Settings.HotkeyScrollDown, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
+
+                        <Border Background="#1B242F" BorderBrush="#2F3C4F" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,18,0,0">
+                            <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6"
+                                       Text="Если сочетание уже занято другим приложением, Windows не позволит его зарегистрировать — ассистент сообщит об этом после сохранения. Приложение не использует клавиатурные хуки: только штатный RegisterHotKey."/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= Экран ================= -->
+            <TabItem Header="Экран">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Text="Что захватывать по команде «Скриншот»" Style="{StaticResource SectionTitleStyle}"/>
+                        <ComboBox ItemsSource="{Binding CaptureModes}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Settings.CaptureMode, Mode=TwoWay}" Height="30"/>
+
+                        <TextBlock Text="Монитор для режима «Выбранный монитор»" Style="{StaticResource FieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding MonitorChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Settings.SelectedMonitorIndex, Mode=TwoWay}" Height="30"/>
+
+                        <TextBlock Text="Максимальная сторона кадра" Style="{StaticResource FieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding CaptureSizes}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Settings.CaptureMaxLongSide, Mode=TwoWay}" Height="30" Width="200" HorizontalAlignment="Left"/>
+
+                        <Border Background="#1B242F" BorderBrush="#2F3C4F" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,18,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6"
+                                           Text="Кадр кодируется в PNG и отправляется в модель вместе с вопросом. Перед отправкой показывается миниатюра. В историю сохраняется только миниатюра (её хранение можно отключить), исходный кадр не сохраняется."/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6" Margin="0,6,0,0"
+                                           Text="Захват выполняется средствами GDI. Защищённые окна и DRM-контент могут получиться чёрными — приложение не обходит эту защиту. Окно ассистента обычное: при демонстрации экрана оно видно."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= Звук ================= -->
+            <TabItem Header="Звук">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Text="Источник звука" Style="{StaticResource SectionTitleStyle}"/>
+                        <ComboBox ItemsSource="{Binding AudioSources}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Settings.AudioSource, Mode=TwoWay}" Height="30"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"
+                                   Text="По умолчанию захватываются сразу системный звук и микрофон. Конкретные устройства можно выбрать ниже."/>
+
+                        <TextBlock Text="Устройство вывода для системного звука (WASAPI loopback)" Style="{StaticResource FieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding LoopbackDevices}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedLoopbackDevice, Mode=TwoWay}" Height="30"/>
+
+                        <TextBlock Text="Устройство ввода (микрофон)" Style="{StaticResource FieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding MicrophoneDevices}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedMicrophoneDevice, Mode=TwoWay}" Height="30"/>
+
+                        <TextBlock Text="Максимальная длина аудиосегмента" Style="{StaticResource FieldLabelStyle}" Margin="0,14,0,2"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider Grid.Column="0" Minimum="10" Maximum="110" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MaxSegmentSecondsValue}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding MaxSegmentSecondsText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
+                                   Text="По умолчанию 45 с. Сегмент также закрывается по паузе в речи (около 1 с). Лимит DeepSeek ASR — 120 секунд и 8 МиБ на один запрос; приложение не превышает 110 с."/>
+
+                        <TextBlock Text="Порог чувствительности к речи (VAD)" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,2"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider Grid.Column="0" Minimum="0.005" Maximum="0.15" TickFrequency="0.005" IsSnapToTickEnabled="True" Value="{Binding VadThresholdValue}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding VadThresholdText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
+                                   Text="Меньше значение — чувствительнее к тихой речи, но больше ложных срабатываний от шума. По умолчанию 0.020."/>
+
+                        <CheckBox Content="Автоответ: каждый распознанный фрагмент сразу отправлять в модель как запрос с выбранным шаблоном (включён по умолчанию)" IsChecked="{Binding Settings.AutoAnswer}" Margin="0,14,0,0"/>
+
+                        <Border Background="#1B242F" BorderBrush="#2F3C4F" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,16,0,0">
+                            <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6"
+                                       Text="Сырое аудио не сохраняется: WAV-сегменты живут только в памяти и временно при отправке. Системный звук в монопольном режиме и DRM-защищённый звук могут не захватываться. Запись разговоров допускается только с согласия участников."/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= Шаблоны ================= -->
+            <TabItem Header="Шаблоны">
+                <Grid Margin="16,12,16,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="200"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ListBox Grid.Column="0" ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplateItem, Mode=TwoWay}"
+                             DisplayMemberPath="Title" BorderBrush="{StaticResource BorderBrush}" FontSize="12"/>
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                        <TextBlock Text="{Binding TemplateOriginText}" Style="{StaticResource HintTextStyle}"/>
+                        <TextBlock Text="Название" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding TemplateTitle, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsTemplateEditable}" Height="30"/>
+                        <TextBlock Text="Текст шаблона — инструкция для модели" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBox Text="{Binding TemplateText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsTemplateEditable}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" Height="210" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Padding="7,5"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="Новый шаблон" Command="{Binding AddTemplateCommand}" Style="{StaticResource GhostButtonStyle}" Padding="12,5"/>
+                            <Button Content="Сохранить шаблон" Command="{Binding SaveTemplateCommand}" Style="{StaticResource GhostButtonStyle}" Margin="8,0,0,0" Padding="12,5"/>
+                            <Button Content="Удалить" Command="{Binding DeleteTemplateCommand}" Style="{StaticResource GhostButtonStyle}" Margin="8,0,0,0" Padding="12,5"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding TemplateMessage}" Visibility="{Binding TemplateMessageVisibility}" Foreground="#8E99AA" FontSize="11.5" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,10,0,0"
+                                   Text="Встроенные шаблоны доступны только для чтения. Пользовательские шаблоны появляются в списке шаблонов на главной панели после сохранения настроек. «По транскрипту» и «Автоответ» используют выбранный на панели шаблон (или «Ответить на вопрос», если выбран вариант «Без шаблона»)."/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ================= Интерфейс и хранение ================= -->
+            <TabItem Header="Интерфейс и хранение">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Text="Видимость окна (чем меньше — тем прозрачнее и тем сильнее видно содержимое под ним)" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,2" TextWrapping="Wrap"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider Grid.Column="0" Minimum="0.2" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding WindowOpacityValue}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding WindowOpacityText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
+                        </Grid>
+
+                        <TextBlock Text="Размер шрифта диалога" Style="{StaticResource FieldLabelStyle}" Margin="0,10,0,2"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider Grid.Column="0" Minimum="9" Maximum="24" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding ChatFontSizeValue}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding ChatFontSizeText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
+                        </Grid>
+
+                        <TextBlock Text="Окно и трей" Style="{StaticResource SectionTitleStyle}" Margin="0,18,0,4"/>
+                        <CheckBox Content="Окно поверх всех окон" IsChecked="{Binding Settings.Topmost}" Margin="0,4,0,0"/>
+                        <CheckBox Content="Показывать иконку в области уведомлений (трее)" IsChecked="{Binding Settings.ShowTrayIcon}" Margin="0,6,0,0"/>
+                        <CheckBox Content="При закрытии окна сворачивать в трей (если иконка в трее включена)" IsChecked="{Binding Settings.MinimizeToTray}" Margin="0,6,0,0"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,5,0,0"
+                                   Text="Трей — обычная иконка уведомлений, её можно отключить. Процесс приложения всегда отображается в диспетчере задач; скрытых режимов нет."/>
+
+                        <TextBlock Text="История" Style="{StaticResource SectionTitleStyle}" Margin="0,18,0,4"/>
+                        <TextBlock Text="Срок хранения истории" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding RetentionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Settings.HistoryRetentionDays, Mode=TwoWay}" Width="200" HorizontalAlignment="Left" Height="30"/>
+                        <CheckBox Content="Хранить миниатюры скриншотов в истории (в зашифрованном виде)" IsChecked="{Binding Settings.StoreThumbnails}" Margin="0,10,0,0"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,5,0,0"
+                                   Text="История хранится локально в SQLite в %LOCALAPPDATA%\SystemControlPanel и шифруется DPAPI. Сырые кадры и аудио не сохраняются. Очистить историю можно в окне «История». При удалении приложения данные удаляются по выбору пользователя (см. docs/INSTALL.md)."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= О программе ================= -->
+            <TabItem Header="О программе">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
+                    <StackPanel MaxWidth="600" HorizontalAlignment="Left">
+                        <TextBlock Text="ИИ-ассистент рабочего стола" Style="{StaticResource SectionTitleStyle}" FontSize="16"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Версия 1.0.5 · C# / .NET 10 / WPF · DeepSeek API (чат, vision, ASR) · Windows 11 x64"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
+                                   Text="Ассистент по явной команде пользователя прикрепляет скриншот и/или распознаёт системный звук и микрофон, отправляет данные в DeepSeek API и показывает ответ. Данные экрана и звука обрабатываются внешним сервисом по его политике конфиденциальности."/>
+
+                        <Border Background="#2A2214" BorderBrush="#5A451C" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,16,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Границы безопасности — что намеренно НЕ реализовано" FontSize="12.5" FontWeight="SemiBold" Foreground="#E0B46A" Margin="0,0,0,6"/>
+                                <TextBlock Text="• Защита от захвата экрана" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Окно ассистента видно при демонстрации экрана, записи экрана и в инструментах проверки. SetWindowDisplayAffinity (WDA_EXCLUDEFROMCAPTURE) и аналогичные механизмы не вызываются."/>
+                                <TextBlock Text="• Сокрытие из диспетчера задач" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Процесс SystemControlPanel всегда отображается в диспетчере задач. Приложение не повышает привилегии, не устанавливает драйверы и не внедряется в другие процессы."/>
+                                <TextBlock Text="• Обход прокторинга и скрытые режимы" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="В приложении нет скрытых режимов, кейлоггера, автозапуска без ведома пользователя и функций обхода экзаменационного или иного контроля."/>
+                                <TextBlock Text="• Трей" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Иконка в трее — обычная иконка уведомлений. Её можно отключить; процесс при этом виден в диспетчере задач."/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,14,0,0"
+                                   Text="Данные приложения: %LOCALAPPDATA%\SystemControlPanel (settings.json, history.db, logs). Документация проекта: README.md, docs/ARCHITECTURE.md, docs/USER_GUIDE.md."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="2" Background="#121923" BorderBrush="#263244" BorderThickness="0,1,0,0" Padding="16,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding ValidationMessage}" Visibility="{Binding ValidationVisibility}" Foreground="#F08A80"
+                           FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="Отмена" Style="{StaticResource GhostButtonStyle}" Padding="16,6" Click="OnCancelClick"/>
+                    <Button Content="Сохранить" Style="{StaticResource PrimaryButtonStyle}" Margin="8,0,0,0" Command="{Binding SaveCommand}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

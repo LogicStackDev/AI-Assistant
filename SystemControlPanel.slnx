@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="SystemControlPanel.Application/SystemControlPanel.Application.csproj" />
+  <Project Path="SystemControlPanel.Domain/SystemControlPanel.Domain.csproj" />
+  <Project Path="SystemControlPanel.Infrastructure/SystemControlPanel.Infrastructure.csproj" />
+  <Project Path="SystemControlPanel.Tests/SystemControlPanel.Tests.csproj" />
+  <Project Path="SystemControlPanel/SystemControlPanel.csproj" />
+</Solution>

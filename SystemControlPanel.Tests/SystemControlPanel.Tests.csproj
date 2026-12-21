@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>SystemControlPanel.Tests</RootNamespace>
+    <AssemblyName>SystemControlPanel.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="NSubstitute" Version="6.2.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SystemControlPanel\SystemControlPanel.csproj" />
+    <ProjectReference Include="..\SystemControlPanel.Application\SystemControlPanel.Application.csproj" />
+    <ProjectReference Include="..\SystemControlPanel.Domain\SystemControlPanel.Domain.csproj" />
+    <ProjectReference Include="..\SystemControlPanel.Infrastructure\SystemControlPanel.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

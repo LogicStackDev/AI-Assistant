@@ -1,0 +1,214 @@
+<Window x:Class="SystemControlPanel.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SystemControlPanel.Controls"
+        xmlns:vm="clr-namespace:SystemControlPanel.ViewModels"
+        Title="ИИ-ассистент рабочего стола"
+        Width="500" Height="800" MinWidth="380" MinHeight="460"
+        WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False"
+        AllowsTransparency="True" Background="Transparent" Foreground="{StaticResource TextBrush}"
+        Topmost="{Binding Topmost}" Opacity="{Binding WindowOpacity}"
+        PreviewKeyDown="OnPreviewKeyDown"
+        Loaded="OnLoaded" Closing="OnClosing" Closed="OnClosed">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource SurfaceBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Верхняя строка: перетаскивание окна, состояние, действия и видимость окна -->
+            <Border Grid.Row="0" Background="{StaticResource HeaderBrush}" Padding="14,10,8,9" MouseLeftButtonDown="OnHeaderMouseDown">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="30" Height="30" CornerRadius="15" Background="{StaticResource BlueBrush}" Margin="0,0,9,0">
+                                <TextBlock Text="И" Foreground="#D8DFE9" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="ИИ-ассистент" Foreground="#D5DCE6" FontSize="14" FontWeight="SemiBold"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding StatusText}" Foreground="#9EABBD" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="215"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Новый" Style="{StaticResource HeaderButtonStyle}" Command="{Binding NewDialogCommand}" ToolTip="Начать новый диалог"/>
+                            <Button Content="История" Style="{StaticResource HeaderButtonStyle}" Command="{Binding OpenHistoryCommand}" ToolTip="Открыть историю диалогов"/>
+                            <Button Content="Настройки" Style="{StaticResource HeaderButtonStyle}" Command="{Binding OpenSettingsCommand}" ToolTip="Настройки: провайдер, клавиши, звук"/>
+                            <Button Content="⋯" Style="{StaticResource HeaderButtonStyle}" Click="OnMenuClick" ToolTip="Дополнительно" FontSize="14">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Очистить контекст" Command="{Binding ClearContextCommand}"/>
+                                        <MenuItem Header="Скрыть окно" Command="{Binding HideWindowCommand}"/>
+                                        <Separator/>
+                                        <MenuItem Header="Выход" Command="{Binding ExitCommand}"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Видимость окна: 100 % — обычное, меньше — сквозь окно видно содержимое под ним -->
+                    <Grid Margin="0,8,4,0" ToolTip="Уменьшите видимость, чтобы сквозь окно было видно содержимое под ним">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Видимость окна" Foreground="#93A0B2" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Slider x:Name="OpacitySlider" Grid.Column="1" Minimum="20" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                Value="{Binding WindowOpacityPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                VerticalAlignment="Center" FocusVisualStyle="{x:Null}"
+                                ToolTip="Чем меньше значение, тем прозрачнее окно и тем сильнее видно то, что находится за ним"/>
+                        <TextBlock Grid.Column="2" Text="{Binding WindowOpacityPercentText}" Foreground="#93A0B2" FontSize="10.5" Width="42" TextAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Напоминание о ключе API -->
+            <Border Grid.Row="1" Background="#2B2415" BorderBrush="#5A451C" BorderThickness="0,0,0,1" Padding="12,7" Visibility="{Binding ApiKeyBannerVisibility}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Ключ API не указан. Сохраните ключ DeepSeek в настройках." Foreground="#E0B46A" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <Button Grid.Column="1" Content="Открыть настройки" Style="{StaticResource GhostButtonStyle}" Command="{Binding OpenSettingsCommand}" Padding="8,3" FontSize="11" Margin="8,0,0,0"/>
+                </Grid>
+            </Border>
+
+            <!-- Лента диалога -->
+            <Grid Grid.Row="2" Background="{StaticResource SurfaceBrush}">
+                <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,10,10,4">
+                    <ItemsControl ItemsSource="{Binding Messages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ChatMessageViewModel}">
+                                <Grid Margin="0,3">
+                                    <!-- Системная заметка -->
+                                    <Border Visibility="{Binding SystemVisibility}" Background="#1D2633" CornerRadius="8" Padding="10,6" HorizontalAlignment="Center" Margin="10,2">
+                                        <TextBlock Text="{Binding DisplayText}" Foreground="#9AA6B8" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400"/>
+                                    </Border>
+
+                                    <!-- Распознанная речь -->
+                                    <Border Visibility="{Binding TranscriptVisibility}" Background="#29231A" BorderBrush="#4E3F22" BorderThickness="1" CornerRadius="8" Padding="10,7" HorizontalAlignment="Left" MaxWidth="430" Margin="0,0,30,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding TranscriptHeader}" Foreground="#D3A55C" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                                            <TextBlock Text="{Binding DisplayText}" Foreground="#CFC9BD" FontSize="{Binding DataContext.ChatFontSize, RelativeSource={RelativeSource AncestorType=Window}}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Сообщение пользователя -->
+                                    <Border Visibility="{Binding UserVisibility}" Background="#243750" CornerRadius="10,10,2,10" Padding="10,7" HorizontalAlignment="Right" MaxWidth="420" Margin="34,0,0,0">
+                                        <StackPanel>
+                                            <Border Visibility="{Binding ThumbnailVisibility}" CornerRadius="5" ClipToBounds="True" Margin="0,0,0,5" HorizontalAlignment="Left" BorderBrush="#3B5270" BorderThickness="1">
+                                                <Image Source="{Binding Thumbnail}" MaxWidth="220" MaxHeight="150" Stretch="Uniform"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding DisplayText}" Foreground="#D3DAE4" FontSize="{Binding DataContext.ChatFontSize, RelativeSource={RelativeSource AncestorType=Window}}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Ответ ассистента -->
+                                    <Border Visibility="{Binding AssistantVisibility}" Background="#1A2230" BorderBrush="#2B384B" BorderThickness="1" CornerRadius="10,10,10,2" Padding="11,8" HorizontalAlignment="Stretch" Margin="0,0,8,0">
+                                        <StackPanel>
+                                            <controls:MarkdownView Markdown="{Binding DisplayText}" FontSize="{Binding DataContext.ChatFontSize, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                            <TextBlock Text="{Binding ErrorMessage}" Visibility="{Binding ErrorVisibility}" Foreground="#F08A80" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <Grid Margin="0,5,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding UsageText}" Visibility="{Binding UsageVisibility}" Foreground="#7C889A" FontSize="10" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="1" Content="Копировать" Visibility="{Binding CopyVisibility}" Style="{StaticResource GhostButtonStyle}" Padding="7,2" FontSize="10.5" Margin="6,0,0,0"
+                                                        Command="{Binding DataContext.CopyMessageCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- Подсказка для пустого диалога -->
+                <Border Visibility="{Binding EmptyStateVisibility}" Background="{StaticResource SurfaceBrush}" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Padding="24">
+                    <StackPanel MaxWidth="360">
+                        <TextBlock Text="Спросите что угодно о том, что на экране" Foreground="#C8D0DB" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Margin="0,10,0,0" Foreground="#8E99AA" FontSize="12" TextWrapping="Wrap" LineHeight="19" TextAlignment="Center"
+                                   Text="Ctrl+Shift+Alt+1 — снимок экрана сразу уйдёт в модель (с текстом из поля ввода или выбранным шаблоном). Ctrl+Shift+Alt+2 — включить или остановить прослушивание звука. Кнопка «Скриншот» только прикрепляет кадр к вопросу."/>
+                        <TextBlock Margin="0,10,0,0" Foreground="#6E7A8B" FontSize="11" TextWrapping="Wrap" LineHeight="17" TextAlignment="Center"
+                                   Text="Ассистент работает открыто: окно видно при демонстрации экрана, процесс — в диспетчере задач. Уменьшите «Видимость окна» сверху, чтобы видеть содержимое под панелью."/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Поле ввода и действия -->
+            <Border Grid.Row="3" Background="#111822" BorderBrush="#263244" BorderThickness="0,1,0,0" Padding="12,8,12,8">
+                <StackPanel>
+                    <Border Visibility="{Binding HasPendingAttachment, Converter={StaticResource BoolToVis}}" Background="#1A2230" BorderBrush="#334052" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,7">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" CornerRadius="4" ClipToBounds="True" Width="64" Height="44" BorderBrush="#3B5270" BorderThickness="1">
+                                <Image Source="{Binding PendingThumbnail}" Stretch="UniformToFill"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding PendingAttachmentLabel}" FontSize="11.5" Foreground="#C8D0DB" FontWeight="SemiBold"/>
+                                <TextBlock Text="Кадр будет отправлен в модель вместе с вопросом." FontSize="10.5" Foreground="#8A96A7" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Content="Убрать" Command="{Binding RemovePendingAttachmentCommand}" Style="{StaticResource GhostButtonStyle}" Padding="8,3" FontSize="11" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{StaticResource InputBrush}" BorderBrush="{StaticResource InputBorderBrush}" BorderThickness="1" CornerRadius="8">
+                        <TextBox x:Name="InputBox"
+                                 Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="130"
+                                 VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent"
+                                 Padding="9,7" FontSize="13" Foreground="#CCD3DE" CaretBrush="#CCD3DE"
+                                 VerticalContentAlignment="Top"
+                                 PreviewKeyDown="OnInputPreviewKeyDown"/>
+                    </Border>
+
+                    <Grid Margin="0,7,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Content="Скриншот" Command="{Binding CaptureScreenshotCommand}" Style="{StaticResource GhostButtonStyle}" Padding="9,5" ToolTip="Прикрепить снимок экрана к вопросу без отправки. Горячая клавиша Ctrl+Shift+Alt+1 сразу отправляет снимок в модель"/>
+                        <Button Grid.Column="1" Content="{Binding ListeningButtonText}" Command="{Binding ToggleListeningCommand}" Style="{StaticResource GhostButtonStyle}" Padding="9,5" Margin="6,0,0,0" ToolTip="Включить или остановить прослушивание (Ctrl+Shift+Alt+2)"/>
+                        <Button Grid.Column="2" Content="По транскрипту" Command="{Binding AnswerTranscriptCommand}" Style="{StaticResource GhostButtonStyle}" Padding="9,5" Margin="6,0,0,0" ToolTip="Отправить последний распознанный фрагмент в модель с выбранным шаблоном"/>
+                        <ComboBox Grid.Column="3" ItemsSource="{Binding Templates}" DisplayMemberPath="Title" SelectedItem="{Binding SelectedTemplate}" Margin="6,0,0,0" Height="28" VerticalAlignment="Center" ToolTip="Шаблон запроса"/>
+                    </Grid>
+
+                    <Grid Margin="0,7,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Повторить" Command="{Binding RetryCommand}" Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}" Style="{StaticResource GhostButtonStyle}" Margin="0,0,6,0"/>
+                            <Button Content="Отправить" Command="{Binding SendCommand}" Visibility="{Binding SendVisibility}" Style="{StaticResource PrimaryButtonStyle}"/>
+                            <Button Content="Стоп" Command="{Binding StopCommand}" Visibility="{Binding StopVisibility}" Style="{StaticResource DangerButtonStyle}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Enter — отправить · Shift+Enter — новая строка · ИИ может ошибаться, проверяйте ответы" Foreground="#6E7A8B" FontSize="10" Margin="0,7,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
