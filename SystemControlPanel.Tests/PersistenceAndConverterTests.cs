@@ -33,8 +33,8 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.Equal("Ctrl+Alt+Up", settings.HotkeyScrollUp);
         Assert.Equal("Ctrl+Alt+Down", settings.HotkeyScrollDown);
         Assert.Equal(AudioSourceKind.Both, settings.AudioSource);
-        Assert.Equal(45, settings.MaxSegmentSeconds);
-        Assert.Equal(1000, settings.SilenceTimeoutMs);
+        Assert.Equal(110, settings.MaxSegmentSeconds);
+        Assert.Equal(5000, settings.SilenceTimeoutMs);
         Assert.True(settings.Topmost);
         Assert.True(settings.AutoAnswer);
     }
@@ -127,6 +127,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
         {
             ContextMessages = 500,
             MaxSegmentSeconds = 500,
+            SilenceTimeoutMs = 50000,
             VadThreshold = 0.9,
             WindowOpacity = 0.01,
             ChatFontSize = 4,
@@ -144,6 +145,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
 
         Assert.Equal(50, settings.ContextMessages);
         Assert.Equal(110, settings.MaxSegmentSeconds);
+        Assert.Equal(10000, settings.SilenceTimeoutMs);
         Assert.Equal(0.25, settings.VadThreshold);
         Assert.Equal(0.2, settings.WindowOpacity);
         Assert.Equal(9, settings.ChatFontSize);

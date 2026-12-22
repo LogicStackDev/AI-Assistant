@@ -170,7 +170,7 @@
                             <TextBlock Grid.Column="1" Text="{Binding MaxSegmentSecondsText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
                         </Grid>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
-                                   Text="По умолчанию 45 с. Сегмент также закрывается по паузе в речи (около 1 с). Лимит DeepSeek ASR — 120 секунд и 8 МиБ на один запрос; приложение не превышает 110 с."/>
+                                   Text="По умолчанию 110 с. Фраза может содержать несколько предложений: она закрывается после 5 с тишины либо по достижении максимальной длины. Лимит DeepSeek ASR — 120 секунд и 8 МиБ на один запрос; приложение не превышает 110 с."/>
 
                         <TextBlock Text="Порог чувствительности к речи (VAD)" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,2"/>
                         <Grid>
@@ -269,7 +269,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
                     <StackPanel MaxWidth="600" HorizontalAlignment="Left">
                         <TextBlock Text="ИИ-ассистент рабочего стола" Style="{StaticResource SectionTitleStyle}" FontSize="16"/>
-                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Версия 1.0.5 · C# / .NET 10 / WPF · DeepSeek API (чат, vision, ASR) · Windows 11 x64"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Версия 1.0.6 · C# / .NET 10 / WPF · DeepSeek API (чат, vision, ASR) · Windows 11 x64"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
                                    Text="Ассистент по явной команде пользователя прикрепляет скриншот и/или распознаёт системный звук и микрофон, отправляет данные в DeepSeek API и показывает ответ. Данные экрана и звука обрабатываются внешним сервисом по его политике конфиденциальности."/>
 

@@ -40,8 +40,8 @@ public sealed class AppSettings
     public AudioSourceKind AudioSource { get; set; } = AudioSourceKind.Both;
     public string? LoopbackDeviceId { get; set; }
     public string? MicrophoneDeviceId { get; set; }
-    public int MaxSegmentSeconds { get; set; } = 45;
-    public int SilenceTimeoutMs { get; set; } = 1000;
+    public int MaxSegmentSeconds { get; set; } = 110;
+    public int SilenceTimeoutMs { get; set; } = 5000;
     public double VadThreshold { get; set; } = 0.02;
 
     /// <summary>Распознанная речь автоматически отправляется в модель как запрос. По умолчанию включено.</summary>
@@ -136,7 +136,7 @@ public sealed class AppSettings
         CaptureMaxLongSide = Math.Clamp(CaptureMaxLongSide, 640, 8192);
         SelectedMonitorIndex = Math.Max(0, SelectedMonitorIndex);
         MaxSegmentSeconds = Math.Clamp(MaxSegmentSeconds, 10, 110);
-        SilenceTimeoutMs = Math.Clamp(SilenceTimeoutMs, 250, 3000);
+        SilenceTimeoutMs = Math.Clamp(SilenceTimeoutMs, 250, 10000);
         VadThreshold = Math.Clamp(VadThreshold, 0.001, 0.25);
         WindowOpacity = Math.Clamp(WindowOpacity, 0.2, 1.0);
         ChatFontSize = Math.Clamp(ChatFontSize, 9.0, 24.0);

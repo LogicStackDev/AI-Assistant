@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using SystemControlPanel.Application.Audio;
 using SystemControlPanel.Domain.Models;
+using SystemControlPanel.Domain.Settings;
 
 namespace SystemControlPanel.Tests;
 
@@ -109,5 +110,22 @@ public sealed class AudioSegmenterTests
 
         Assert.Empty(segmenter.Push(quiet));
         Assert.Empty(segmenter.Flush());
+    }
+
+    [Fact]
+    public void DefaultPause_GroupsSeveralSentencesWithPausesIntoOneSegment()
+    {
+        var defaults = new AppSettings();
+        var segmenter = new AudioSegmenter(defaults.MaxSegmentSeconds, defaults.SilenceTimeoutMs, defaults.VadThreshold);
+
+        // Два предложения с паузами по 2,5 с: при старом пороге 1 с они бы разошлись на разные сегменты.
+        var samples = Speech(1000).Concat(Silence(2500)).Concat(Speech(1200)).Concat(Silence(2500)).ToArray();
+
+        Assert.Empty(segmenter.Push(samples));
+        var segments = segmenter.Push(Silence(2600));
+
+        var segment = Assert.Single(segments);
+        Assert.Equal(TimeSpan.Zero, segment.StartOffset);
+        Assert.Equal(TimeSpan.FromMilliseconds(9700), segment.Duration);
     }
 }
