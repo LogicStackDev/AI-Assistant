@@ -1,357 +1,211 @@
-# SystemControlPanel — ИИ-ассистент рабочего стола / Desktop AI Assistant
+# SystemControlPanel — ИИ-ассистент рабочего стола
 
-![Version](https://img.shields.io/badge/version-1.0.5-blue)
-![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D6)
-![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
-![Language](https://img.shields.io/badge/language-C%23%2014-178600)
-![Tests](https://img.shields.io/badge/tests-74%20passed-brightgreen)
+![Version](https://img.shields.io/badge/version-1.0.6-blue)
+![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4)
+![Tests](https://img.shields.io/badge/tests-75%20passed-brightgreen)
 
-**[RU](#-описание) | [EN](#-overview)**
+Настольное приложение для Windows, которое по команде пользователя отправляет скриншот и/или распознанную речь в ИИ-сервис и показывает ответ в плавающей панели.
 
----
+Это не автономный агент: приложение не управляет компьютером, не нажимает кнопки, не перехватывает ввод с клавиатуры и не захватывает экран или звук, пока пользователь не запустит соответствующее действие. Прослушивание звука после включения продолжается до кнопки «Стоп звук», выхода из приложения или сбоя устройства.
 
-## 🇷🇺 Описание
+**Стек:** C# / .NET 10, WPF, Windows Forms (`NotifyIcon`), NAudio, SQLite, DPAPI, Serilog, Markdig, CommunityToolkit.Mvvm, xUnit.
 
-Настольное приложение для Windows: по команде пользователя прикрепляет **скриншот экрана** и/или **распознаёт звук** (системный звук и микрофон), отправляет данные в **DeepSeek API** и показывает ответ в плавающей панели.
-
-Реализация выполнена по техническому заданию «ИИ-ассистент рабочего стола» версии 1.0 (файл ТЗ хранится отдельно от репозитория).
-
-**Стек:** C# 14, .NET 10, WPF, NAudio, SQLite + DPAPI, Serilog, Markdig, xUnit.
-
----
-
-## ✨ Возможности
-
-### Чат с ИИ
-- DeepSeek API: `deepseek-flash` (по умолчанию), `deepseek-v4-pro` (альтернатива).
-- Потоковый вывод ответа, остановка генерации, повтор последнего запроса.
-- Режим размышления (thinking) и отображение расхода токенов.
-- Markdown-ответы с блоками кода и кнопкой копирования.
-- Шаблоны запросов: 6 встроенных + пользовательские (создание, редактирование, удаление).
-
-### Vision — вопрос по экрану
-- Скриншот прикрепляется к вопросу (PNG, data URL base64) и отправляется в модель.
-- Режимы захвата: активный монитор, основной монитор, выбранный монитор, активное окно, **прямоугольная область** (интерактивное выделение мышью, `Esc` — отмена).
-- Мультимониторность, Per-Monitor DPI V2, превью-миниатюра, ограничение длинной стороны кадра.
-- Горячая клавиша скриншота **сразу отправляет** кадр в модель; кнопка «Скриншот» на панели только прикрепляет кадр к вопросу — можно дописать текст и отправить.
-
-### Захват звука и транскрибация
-- Источники: системный звук (WASAPI loopback), микрофон или оба сразу — по умолчанию захватываются **оба**.
-- Потоковая сегментация по паузам (VAD, ~1 с тишины) и по максимальной длине (10–110 с, по умолчанию 45 с).
-- WAV 16-bit PCM, 16 кГц, моно; распознавание через DeepSeek ASR.
-- Не более двух распознаваний одновременно с сохранением порядка выдачи; до трёх попыток восстановления при отключении устройства.
-- **«Автоответ»** включён по умолчанию: каждый распознанный фрагмент сразу уходит в модель как запрос. Русская, английская и смешанная речь понимаются в одном запросе.
-
-### Интерфейс
-- Плавающая панель: поверх окон, перетаскивание, изменение размера, запоминание геометрии.
-- Тёмная тема: графитовые панели, приглушённый синий акцент, тёмные Markdown-элементы.
-- **Ползунок видимости окна** (20–100 %) прямо в заголовке панели: настоящее alpha-смешивание (layered-окно WPF), сквозь панель видно рабочий стол. Значение сохраняется между запусками.
-- Размер шрифта 9–24 pt.
-- Иконка в трее с меню «Показать/Скрыть», «Настройки», «Выход» — отключаема в настройках.
-
-### История и приватность
-- Локальная SQLite-история диалогов; тексты, заголовки, ошибки и миниатюры **шифруются через DPAPI**.
-- Срок хранения: 1 / 7 / 30 / 90 дней или бессрочно; окно истории с открытием, удалением и очисткой.
-- **Сырые кадры и аудио не сохраняются.**
-
-### Настройки и прочее
-- API-ключ хранится в **Windows Credential Manager** — не в файлах и не в логах.
-- JSON-настройки, глобальные горячие клавиши, выбор аудиоустройств и мониторов, параметры VAD, системный промпт, язык ответа.
-- Логи: Serilog с ротацией — **без** текстов сообщений, ключей, аудио и изображений.
+> [!IMPORTANT]
+> **Что на самом деле делает окно в v1.0.6.** В `MainWindow.OnSourceInitialized` вызывается `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`: окно пытается исключить себя из программного захвата экрана — демонстрации и записи. Ошибка вызова не показывается пользователю; на неподдерживаемой ОС или при отказе API окно останется видимым. Окно не отображается в панели задач и Alt+Tab (`ShowInTaskbar=False`, `WS_EX_TOOLWINDOW`), а при запуске получает `WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`: клики и колесо мыши проходят сквозь него, и оно не активируется.
+>
+> Поэтому после запуска окно может не реагировать на мышь. По умолчанию `Ctrl+Shift+Alt+4` переключает режим «мышь проходит сквозь окно». В окне настроек для этого сочетания нет поля; оно хранится в `settings.json` как `HotkeyToggleMouse`, но `AppSettings.Clone` не копирует его, поэтому следующее сохранение настроек из UI сбрасывает значение на умолчание.
+>
+> Часть текстов в самом приложении и в `SystemControlPanel.Domain/Security/SecurityBoundaries.cs` утверждает обратное — что защита от захвата не реализована и окно видно при демонстрации экрана. Эти строки устарели и противоречат фактическому коду `SystemControlPanel/Views/MainWindow.xaml.cs`. Использование скрытия окна от захвата и click-through может нарушать правила экзаменов, собеседований, записи и демонстрации; применяйте их только там, где это разрешено.
 
 ---
 
-## 🔒 Границы безопасности — что намеренно НЕ внедрено
+## Что делает приложение
 
-Эти пункты — не недоделка: они сознательно отсутствуют в продукте и продублированы в коде, интерфейсе и документации, чтобы их нельзя было принять за забытую функцию.
-
-| Что | Статус | Подробности |
-|---|---|---|
-| Защита от захвата экрана (исключение окна из демонстрации/записи) | ❌ НЕ внедрено | `SetWindowDisplayAffinity`, `WDA_EXCLUDEFROMCAPTURE` и аналоги не вызываются. Окно ассистента видно при демонстрации и записи экрана. |
-| Сокрытие из диспетчера задач | ❌ НЕ внедрено | Процесс всегда виден в диспетчере задач. Нет драйверов, повышения привилегий, внедрения в чужие процессы и маскировки под системный процесс. |
-| Обход прокторинга, скрытые режимы, кейлоггер | ❌ НЕ внедрено | Нет скрытых режимов, перехвата ввода, скрытого автозапуска и обхода экзаменационного/иного контроля. |
-| Иконка в трее | ✅ обычная опция | Иконка уведомлений с меню; отключается в настройках. Процесс остаётся видимым. |
-
-**Где зафиксировано:** `SystemControlPanel.Domain/Security/SecurityBoundaries.cs`, комментарии в `Views/MainWindow.xaml.cs`, `Infrastructure/Capture/Win32ScreenCapture.cs`, вкладка «Настройки → О программе», `docs/ARCHITECTURE.md`, `docs/adr/0003-security-boundaries.md`, `docs/TZ_IMPLEMENTATION_MATRIX.md`.
-
-Приложение работает **открыто**: пользователь видит, когда идёт захват экрана или прослушивание, какие данные отправляются провайдеру, и сам инициирует каждое действие.
+- **Чат с ИИ.** Принимает текст, выбранный шаблон и вложение, отправляет запрос в OpenAI-совместимый `chat/completions` и потоково показывает ответ. Поддерживаются отмена генерации и повтор последнего запроса после ошибки или отмены.
+- **Вопрос по экрану.** Делает снимок выбранного монитора, активного окна или прямоугольной области, кодирует его в PNG и отправляет в модель. Изображение прикладывается только к текущему вопросу; в следующих запросах контекста оно повторно не отправляется.
+- **Распознавание звука.** Захватывает системный звук (WASAPI loopback), микрофон или оба источника. Режет поток на WAV-фрагменты по громкости и паузам, распознаёт их через отдельный ASR-запрос и показывает текст в ленте.
+- **Автоответ.** По умолчанию каждый распознанный фрагмент автоматически превращается в текстовый запрос к модели с выбранным шаблоном.
+- **Локальная история и настройки.** Ведёт SQLite-историю диалогов, шифрует текстовые поля и миниатюры через DPAPI, хранит API-ключ в Windows Credential Manager.
 
 ---
 
-## 📦 Требования
+## Возможности
 
-- **Windows 11 x64** — основная платформа; Windows 10 22H2 x64 — без гарантий.
-- Для сборки: **.NET SDK 10** или новее (проверено на SDK 11.0.101, целевая платформа `net10.0-windows`).
-- Для запуска опубликованной self-contained сборки установленный .NET не требуется.
-- Аккаунт DeepSeek и API-ключ: https://platform.deepseek.com/api_keys
+### Чат
+
+- Модели в окне настроек: `deepseek-flash` (по умолчанию) и `deepseek-v4-pro`. Список не редактируется вручную; после «Проверить подключение» он заменяется списком из `GET /models`, если сервис его вернул.
+- Потоковый вывод ответа, кнопка «Стоп» или `Esc` для отмены, кнопка «Повторить» после ошибки/отмены.
+- Рендер Markdown: заголовки, абзацы, списки, цитаты, ссылки, inline-код и блоки кода. У блоков кода есть кнопка копирования; у готового ответа — кнопка «Копировать».
+- Шесть встроенных шаблонов: «Ответить на вопрос», «Объяснить», «Кратко», «Конспект», «Перевод», «Переписать». Встроенные шаблоны доступны только для чтения; в настройках можно создавать, изменять и удалять свои.
+- Настраиваемые системный промпт, язык ответа (`auto` / `ru` / `en`) и число последних реплик контекста: 0–50, по умолчанию 10.
+- Переключатель `thinking` отправляет в запросе `thinking: {type: "enabled"}` и `reasoning_effort: "high"`. Если провайдер присылает `reasoning_content`, приложение его получает, но **не показывает**. Статистика токенов из `usage` показывается под ответом, только если провайдер её вернул; она также сохраняется в истории.
+
+### Скриншоты
+
+- Режимы захвата: активный монитор, основной монитор, выбранный монитор, активное окно, прямоугольная область (выделяется мышью на всём виртуальном экране, `Esc` отменяет выбор). В режиме «активное окно» собственная панель ассистента не снимается: вместо этого берётся её монитор.
+- Захват выполняется через GDI `BitBlt` с флагом `CAPTUREBLT`; размеры учитывают Per-Monitor DPI V2.
+- Длинная сторона кадра по умолчанию ограничена 1920 px; в настройках доступны 1280, 1600, 1920, 2560, 3840 px. Кадр кодируется в PNG; PNG больше 32 МиБ отклоняется.
+- Миниатюра для ленты — до 320 px по длинной стороне. В историю сохраняется только она и только при включённой настройке «Хранить миниатюры скриншотов».
+- Кнопка «Скриншот» только прикрепляет кадр к полю ввода. Глобальная горячая клавиша скриншота сразу отправляет запрос: берёт набранный текст или выбранный шаблон, а без них — стандартный вопрос «Проанализируй изображение на скриншоте и ответь по существу.».
+
+### Звук и транскрибация
+
+- Источники: системный звук, микрофон или оба (`Both`, по умолчанию). При выборе обоих создаются **два независимых канала**, каждый со своим сегментатором. Потоки не смешиваются: один и тот же разговор может дать две цепочки фрагментов и два автоответа.
+- Аудио приводится к PCM 16 бит, 16 кГц, моно и упаковывается в WAV. «VAD» здесь — энергетический порог по RMS на 20-миллисекундных кадрах, а не распознавание речи: по умолчанию порог `0.020`; в настройках доступен диапазон `0.005–0.150`.
+- Фрагмент закрывается после 5 секунд тишины (`SilenceTimeoutMs = 5000`) или по достижении максимальной длины. Максимум по умолчанию — **110 секунд**, ползунок в настройках задаёт 10–110 секунд. Значение таймаута тишины в интерфейс не вынесено.
+- В очередь распознавания ставится до двух одновременных запросов; результаты выдаются в порядке поступления сегментов. Для временных ошибок API выполняется до трёх попыток с задержкой.
+- Если аудиоустройство неожиданно остановило запись, приложение до трёх раз пытается заново запустить захват (паузы 2, 4 и 6 секунд).
+- «Автоответ» включён по умолчанию. Распознанный текст показывается жёлтой карточкой и сразу отправляется в чат с выбранным шаблоном (для «Без шаблона» берётся встроенный «Ответить на вопрос»). В запрос добавляется инструкция понимать русскую, английскую и смешанную речь как один фрагмент. Если автоответ выключен, кнопка «По транскрипту» отправит только **последний** распознанный фрагмент.
+- Если модель уже генерирует ответ, новые распознанные фрагменты не ставятся в очередь автоответа: в `_pendingAutoTranscript` сохраняется только последний из них. Остальные остаются в ленте и могут быть отправлены вручную по одному.
+
+### Окно, история и настройки
+
+- Плавающая тёмная панель WPF: поверх других окон (по умолчанию), перетаскивание за заголовок, изменение размера, запоминание позиции и размеров.
+- Ползунок «Видимость окна» в заголовке меняет `Window.Opacity` от 20 до 100 %; размер шрифта ответов — от 9 до 24 pt.
+- Иконка в трее включена по умолчанию: «Показать / Скрыть», «Настройки», «Выход». Закрытие окна сворачивает его в трей, если включены и иконка, и «При закрытии сворачивать в трей»; иначе закрытие завершает приложение. Процесс остаётся видимым в диспетчере задач.
+- Диалоги сохраняются в локальной SQLite-истории автоматически по мере появления сообщений. Окно «История» позволяет открыть, удалить один диалог или очистить всё.
+- Срок хранения: 1, 7, 30 или 90 дней либо бессрочно; по умолчанию 30 дней. Устаревшие диалоги удаляются при запуске, раз в сутки во время работы и после сохранения настроек.
+- «Новый» начинает пустой диалог; прежний остаётся в истории. «Очистить контекст» исключает из следующих запросов уже имеющиеся сообщения, но не удаляет их из ленты и истории; при повторном открытии диалога из истории контекст снова собирается из его сообщений.
+- В настройках меняются API-ключ, адрес API, модель, язык ответа, thinking, контекст, системный промпт, горячие клавиши, монитор, режим захвата и его размер, источник и устройства звука, длина сегмента, порог RMS, автоответ, шаблоны, прозрачность, шрифт, topmost, трей, срок хранения и хранение миниатюр.
 
 ---
 
-## 🚀 Быстрый старт
+## Как проходит запрос
 
-```powershell
-git clone https://github.com/LogicStackDev/AI-Assistant.git
-cd AI-Assistant
+1. **Сборка сообщения.** Введённый текст и шаблон объединяются через пустую строку; если текста и шаблона нет, но прикреплён скриншот, подставляется вопрос по умолчанию. Системный промпт дополняется фразой о выбранном языке ответа.
+2. **Чат.** `POST <BaseUrl>/chat/completions` с `Authorization: Bearer <ключ>`. В теле передаются `model`, системный промпт, последние N сообщений пользователя и ассистента, текущий вопрос и, если есть, текущее PNG-изображение как `image_url` с data URL. В запрос идут только реплики `user`/`assistant`; карточки транскриптов и системные заметки в контекст не входят. Ответ читается как SSE-поток (`stream: true`, `stream_options.include_usage: true`).
+3. **Ошибки чата.** Для сетевых ошибок, таймаутов, HTTP 429 и 5xx выполняется до трёх попыток до установления потока; внутри уже открытого потока повторов нет. Ошибки 400/401/402/413 и остальные показываются пользователю в понятном виде; исходный текст ошибки провайдера может попасть в сообщение интерфейса.
+4. **Звук.** Каждый источник отдельно преобразуется в PCM16 16 кГц моно, режется по RMS-порогу/тишине/максимуму и кодируется в WAV. Готовый фрагмент отправляется как `multipart/form-data`, поле `file`, имя `segment.wav`, тип `audio/wav`, на `POST <BaseUrl>/v1/tools/asr`. Если `BaseUrl` уже заканчивается на `/v1`, используется `<BaseUrl>/tools/asr`. Ответ должен быть JSON с полем `text`; `duration_ms` и `request_id` необязательны.
+5. **Автоответ.** После успешного ASR приложение создаёт обычное пользовательское сообщение чата: выбранный шаблон (или «Ответить на вопрос»), инструкция про смешанную речь и сам распознанный текст. Оно проходит тот же путь `chat/completions`.
 
-dotnet build SystemControlPanel.slnx -c Release
-dotnet run --project SystemControlPanel\SystemControlPanel.csproj -c Release
-```
-
-Или запустить собранный файл:
-
-```powershell
-.\SystemControlPanel\bin\Release\net10.0-windows\SystemControlPanel.exe
-```
-
-При первом запуске откроется мастер: вставьте API-ключ DeepSeek и нажмите «Проверить и начать» (ключ сохраняется в Windows Credential Manager). Кнопка «Позже» позволяет настроить ключ позже через «Настройки → Провайдер и модель».
+**Важно про API.** Используется именно путь `/v1/tools/asr`, а не стандартный OpenAI `/v1/audio/transcriptions`. Провайдер или шлюз должен поддерживать этот контракт; с обычным OpenAI-совместимым сервером без такого endpoint распознавание работать не будет. Адрес API должен быть абсолютным HTTPS-адресом без query/fragment.
 
 ---
 
-## ⌨️ Горячие клавиши по умолчанию
+## Горячие клавиши по умолчанию
 
 | Действие | Сочетание |
 |---|---|
-| Прикрепить скриншот | `Ctrl+Shift+Alt+1` |
+| Снимок экрана и немедленная отправка в модель | `Ctrl+Shift+Alt+1` |
 | Включить / остановить прослушивание | `Ctrl+Shift+Alt+2` |
 | Показать / скрыть панель | `Ctrl+Shift+Alt+3` |
+| Включить / выключить режим «мышь проходит сквозь окно» | `Ctrl+Shift+Alt+4` |
 | Прокрутить чат вверх | `Ctrl+Alt+Up` |
 | Прокрутить чат вниз | `Ctrl+Alt+Down` |
 
-> **Примечание.** В ТЗ v1.0 значениями по умолчанию указаны `Ctrl+Alt+1/2/3`. На целевой машине во время разработки эти сочетания уже были заняты другим ПО (`RegisterHotKey` возвращал ошибку 1409), поэтому дефолты изменены на свободные `Ctrl+Shift+Alt+1/2/3`. Все сочетания переназначаются в «Настройки → Горячие клавиши»; при конфликте приложение показывает понятное сообщение.
+- Регистрация идёт штатным Win32 `RegisterHotKey`, без клавиатурных хуков. При занятом сочетании показывается сообщение с кодом ошибки Windows.
+- В «Настройки → Горячие клавиши» выведены все сочетания, кроме `Ctrl+Shift+Alt+4`: поле `HotkeyToggleMouse` есть в настройках и регистрируется, но соответствующего поля ввода в XAML нет. Кроме того, `AppSettings.Clone` не копирует это поле, поэтому любое сохранение настроек из UI возвращает ему значение по умолчанию `Ctrl+Shift+Alt+4`. Изменить сочетание в `settings.json` можно, но только до следующего сохранения настроек.
+- В поле ввода `Enter` отправляет сообщение, `Shift+Enter` вставляет новую строку. `Esc` останавливает только идущую генерацию.
 
 ---
 
-## 📖 Как пользоваться
+## Скачать и запустить
 
-- **Вопрос по экрану.** `Ctrl+Shift+Alt+1` — приложение сразу захватит экран и отправит кадр в модель. Если в поле ввода набран текст или выбран шаблон, они войдут в запрос; без текста отправится «Проанализируй изображение на скриншоте и ответь по существу». В режиме «Область» сначала выделите область мышью (`Esc` — отмена). Кнопка «Скриншот» на панели только прикрепляет кадр к полю ввода — допишите вопрос и нажмите `Enter` (`Shift+Enter` — новая строка).
-- **Шаблон.** Выберите шаблон в списке рядом с кнопками — он добавится к запросу. «Без шаблона» — только ваш текст.
-- **Вопрос по звуку.** `Ctrl+Shift+Alt+2` — начнётся прослушивание. Распознанные фрагменты появляются в ленте жёлтыми карточками и при включённом «Автоответе» (по умолчанию) сразу отправляются в модель. Автоответ отключается в «Настройки → Звук» — тогда фрагмент отправляется вручную кнопкой «По транскрипту». По умолчанию захватываются системный звук и микрофон; источники и устройства выбираются в настройках. Длинные фразы ограничены 45 секундами, пауза ~1 с завершает фрагмент.
-- **Остановка.** «Стоп» или `Esc` останавливает генерацию; повторное нажатие горячей клавиши — снова прослушивание.
-- **Новый диалог / контекст.** «Новый» — чистый диалог. В меню «⋯»: «Очистить контекст» (сообщения остаются в ленте, но модель их больше не видит), «Скрыть окно», «Выход». Ленту чата можно листать глобальными клавишами `Ctrl+Alt+Up` / `Ctrl+Alt+Down` из любого приложения — окно ассистента при этом не активируется.
-- **История.** Кнопка «История» — открыть, удалить или очистить локальные диалоги. Подробнее: `docs/USER_GUIDE.md`.
+Готовый exe лежит в GitHub Releases:
 
----
+- [Релиз v1.0.6](https://github.com/LogicStackDev/AI-Assistant/releases/tag/v1.0.6)
+- [SystemControlPanel.exe](https://github.com/LogicStackDev/AI-Assistant/releases/download/v1.0.6/SystemControlPanel.exe)
+- [SHA256SUMS.txt](https://github.com/LogicStackDev/AI-Assistant/releases/download/v1.0.6/SHA256SUMS.txt)
 
-## 🗂 Структура репозитория
+Это автономный `win-x64` файл: устанавливать .NET не требуется, установщика и автоматического обновления нет. Файл не подписан сертификатом, поэтому SmartScreen может показать предупреждение.
 
-| Путь | Назначение |
-|---|---|
-| `SystemControlPanel/` | WPF-приложение: App, окна, ViewModel, MarkdownView, трей, горячие клавиши, выбор области |
-| `SystemControlPanel.Domain/` | Модели, настройки, интерфейсы, шаблоны, `SecurityBoundaries`, исключения |
-| `SystemControlPanel.Application/` | `PromptBuilder`, `AudioSegmenter`, `WavEncoder`, `TranscriptionQueue`, `RuntimeSettings`, форматирование ошибок, `HotkeyGesture` |
-| `SystemControlPanel.Infrastructure/` | DeepSeek (chat/vision/ASR), GDI-захват экрана, WPF-кодирование PNG, NAudio-захват, JSON-настройки, Credential Manager, DPAPI, SQLite-история |
-| `SystemControlPanel.Tests/` | 74 автоматических теста, включая 2 опциональных desktop-smoke-теста |
-| `docs/` | Архитектура, ADR, руководство пользователя, установка, матрица соответствия ТЗ |
-| `scripts/publish.ps1` | Публикация self-contained сборки |
+1. Запустите `SystemControlPanel.exe`.
+2. При первом запуске мастер предложит вставить API-ключ DeepSeek и проверить подключение через `GET /models`. Кнопка «Позже» пропускает проверку, но мастер больше не появится.
+3. Если окно не реагирует на мышь, нажмите `Ctrl+Shift+Alt+4` — по умолчанию активен click-through. Эта же клавиша возвращает обычное управление мышью.
+4. Кнопка «Скриншот» прикрепляет кадр к вопросу; сочетание `Ctrl+Shift+Alt+1` сразу отправляет его. «Звук» включает или останавливает прослушивание.
+
+**Требования.** Целевая платформа — `net10.0-windows`, архитектура x64. Сборка проверена на Windows 11 x64 с .NET SDK 11.0.101; манифест заявляет совместимость с Windows 10 и 11, но на Windows 10 приложение не проверялось. Нужен аккаунт у выбранного провайдера и API-ключ.
 
 ---
 
-## 🧪 Тесты
+## Сборка, тесты и публикация
 
-```powershell
-dotnet test SystemControlPanel.Tests\SystemControlPanel.Tests.csproj
-```
-
-**Покрыто:** сегментация аудио и WAV, конвертация PCM, промпты и контекст, DeepSeek-клиент (SSE, vision, повторы, Retry-After, ошибки), ASR (multipart, ошибки), настройки JSON, SQLite + DPAPI, шифрование содержимого БД, форматирование ошибок, шаблоны сочетаний клавиш, PNG-кодирование и миниатюры, `MainViewModel` (отправка, потоковый ответ, ошибка/повтор, отсутствие ключа, скриншот-сценарий, немедленная отправка по горячей клавише, шаблоны, видимость окна), загрузка XAML-окон с ресурсами тёмной темы (проверка привязки прозрачности).
-
-**Опциональные проверки на реальном рабочем столе** (захват основного монитора, старт WASAPI loopback):
-
-```powershell
-$env:SCP_RUN_DESKTOP_TESTS = '1'
-dotnet test SystemControlPanel.Tests\SystemControlPanel.Tests.csproj --filter "FullyQualifiedName~DesktopIntegrationTests"
-Remove-Item Env:\SCP_RUN_DESKTOP_TESTS
-```
-
----
-
-## 📤 Публикация self-contained сборки
-
-```powershell
-.\scripts\publish.ps1
-```
-
-Результат: `artifacts\publish\win-x64\SystemControlPanel.exe` и сопутствующие файлы .NET/WPF. MSI-установщик (WiX) в этой итерации не собирался — см. `docs/INSTALL.md`.
-
----
-
-## 📚 Документация
-
-- `docs/ARCHITECTURE.md` — слои, потоки данных, хранение, безопасность, границы.
-- `docs/USER_GUIDE.md` — руководство пользователя.
-- `docs/INSTALL.md` — сборка, публикация, удаление, данные приложения.
-- `docs/TZ_IMPLEMENTATION_MATRIX.md` — что реализовано, что отложено и почему.
-- `docs/adr/` — архитектурные решения.
-- `CHANGELOG.md` — история изменений.
-
----
-
-## 🔏 Приватность и правовые ограничения
-
-- Изображения экрана, звук и текст запросов отправляются в **DeepSeek API** (или иной указанный HTTPS-шлюз) и обрабатываются по политике провайдера. **Не отправляйте данные, которые нельзя передавать третьим лицам.**
-- Запись и транскрибация разговоров допускаются **только с согласия участников** и в соответствии с применимым законодательством. Ответственность за соблюдение требований несёт пользователь.
-- API-ключ хранится в Windows Credential Manager. Ключи и содержимое переписки не пишутся в логи.
-- Приложение не обходит DRM и защищённые окна: такие области могут быть захвачены как чёрный экран.
-
----
----
-
-## 🇬🇧 Overview
-
-A Windows desktop application: on the user's command it attaches a **screenshot** and/or **captures audio** (system sound and microphone), sends the data to the **DeepSeek API** and shows the answer in a floating panel.
-
-Built to the technical specification "Desktop AI Assistant" v1.0 (the spec file is kept outside the repository).
-
-**Stack:** C# 14, .NET 10, WPF, NAudio, SQLite + DPAPI, Serilog, Markdig, xUnit.
-
-### Features
-
-**AI chat**
-- DeepSeek API: `deepseek-flash` (default), `deepseek-v4-pro` (alternative).
-- Streaming responses, generation stop, request retry, thinking mode, token usage display.
-- Markdown answers with code blocks and a copy button.
-- Prompt templates: 6 built-in + user-defined (create, edit, delete).
-
-**Vision — ask about the screen**
-- A screenshot is attached to the question (PNG, base64 data URL) and sent to the model.
-- Capture modes: active monitor, primary monitor, selected monitor, active window, **rectangular region** (interactive mouse selection, `Esc` to cancel).
-- Multi-monitor support, Per-Monitor DPI V2, thumbnail preview, long-side frame limit.
-- The screenshot hotkey **sends the frame immediately**; the panel's "Screenshot" button only attaches the frame to the input box so you can add text first.
-
-**Audio capture and transcription**
-- Sources: system sound (WASAPI loopback), microphone, or both (default: **both**).
-- Streaming segmentation by pauses (VAD, ~1 s of silence) and max length (10–110 s, default 45 s).
-- WAV 16-bit PCM, 16 kHz, mono; transcription via DeepSeek ASR.
-- At most two transcriptions in flight, output order preserved; up to three recovery attempts if a device disconnects.
-- **Auto-answer** is on by default: every recognized segment is sent to the model right away. Russian, English and mixed speech are understood in a single request.
-
-**UI**
-- Floating panel: always on top, draggable, resizable, geometry remembered.
-- Dark theme: graphite panels, muted blue accent, dark Markdown elements.
-- **Window visibility slider** (20–100 %) right in the panel header: true alpha blending (WPF layered window), the desktop shows through. The value persists between runs.
-- Font size 9–24 pt.
-- Optional tray icon with Show/Hide, Settings and Exit menu items.
-
-**History and privacy**
-- Local SQLite history; texts, titles, errors and thumbnails are **encrypted with DPAPI**.
-- Retention: 1 / 7 / 30 / 90 days or unlimited; history window with open, delete and clear actions.
-- **Raw frames and audio are never stored.**
-
-**Settings and other**
-- The API key is stored in the **Windows Credential Manager** — never in files or logs.
-- JSON settings, global hotkeys, audio device and monitor selection, VAD parameters, system prompt, answer language.
-- Logging: Serilog with rotation — **no** message texts, keys, audio or images.
-
-### Security boundaries — deliberately NOT implemented
-
-These are intentional omissions, not missing features. They are duplicated in code, UI and documentation.
-
-| Item | Status | Details |
-|---|---|---|
-| Screen-capture protection (excluding the window from capture/recording) | ❌ Not implemented | `SetWindowDisplayAffinity`, `WDA_EXCLUDEFROMCAPTURE` and similar APIs are never called. The assistant window is visible during screen sharing and recording. |
-| Hiding from Task Manager | ❌ Not implemented | The process is always visible in Task Manager. No drivers, privilege escalation, process injection or masquerading as a system process. |
-| Proctoring bypass, hidden modes, keylogger | ❌ Not implemented | No hidden modes, input interception, hidden autostart or bypass of exam/monitoring controls. |
-| Tray icon | ✅ A regular option | Notification icon with a menu; can be disabled in settings. The process remains visible. |
-
-Where this is documented: `SystemControlPanel.Domain/Security/SecurityBoundaries.cs`, comments in `Views/MainWindow.xaml.cs`, `Infrastructure/Capture/Win32ScreenCapture.cs`, the "Settings → About" tab, `docs/ARCHITECTURE.md`, `docs/adr/0003-security-boundaries.md`, `docs/TZ_IMPLEMENTATION_MATRIX.md`.
-
-The application works **in the open**: the user can see when the screen is being captured or audio is being listened to, which data goes to the provider, and every action is user-initiated.
-
-### Requirements
-
-- **Windows 11 x64** (primary); Windows 10 22H2 x64 — no guarantees.
-- To build: **.NET SDK 10** or newer (verified on SDK 11.0.101, target `net10.0-windows`).
-- A published self-contained build does not require .NET to be installed.
-- A DeepSeek account and API key: https://platform.deepseek.com/api_keys
-
-### Quick start
+Для сборки нужен .NET SDK, поддерживающий `net10.0-windows`, и PowerShell в Windows.
 
 ```powershell
 git clone https://github.com/LogicStackDev/AI-Assistant.git
 cd AI-Assistant
 
 dotnet build SystemControlPanel.slnx -c Release
+dotnet test SystemControlPanel.Tests\SystemControlPanel.Tests.csproj -c Release
 dotnet run --project SystemControlPanel\SystemControlPanel.csproj -c Release
 ```
 
-Or run the built executable:
+На момент версии 1.0.6 проходят все **75 тестов** (0 пропущено, 0 не пройдено).
 
-```powershell
-.\SystemControlPanel\bin\Release\net10.0-windows\SystemControlPanel.exe
-```
-
-On first launch a setup wizard opens: paste your DeepSeek API key and click "Verify and start" (the key is saved to the Windows Credential Manager). "Later" lets you configure the key via "Settings → Provider and model".
-
-### Default hotkeys
-
-| Action | Shortcut |
-|---|---|
-| Attach screenshot | `Ctrl+Shift+Alt+1` |
-| Start / stop listening | `Ctrl+Shift+Alt+2` |
-| Show / hide panel | `Ctrl+Shift+Alt+3` |
-| Scroll chat up | `Ctrl+Alt+Up` |
-| Scroll chat down | `Ctrl+Alt+Down` |
-
-> **Note.** Spec v1.0 listed `Ctrl+Alt+1/2/3` as defaults. On the development machine those combinations were already taken by other software (`RegisterHotKey` returned error 1409), so the defaults were changed to the free `Ctrl+Shift+Alt+1/2/3`. All shortcuts can be remapped in "Settings → Hotkeys"; on conflict the app shows a clear message.
-
-### Usage
-
-- **Ask about the screen.** Press `Ctrl+Shift+Alt+1` — the app captures the screen and sends the frame right away. Any typed text or selected template is included in the request; without text the default prompt is sent ("Analyze the image on the screenshot and answer to the point"). In "Region" mode first select the area with the mouse (`Esc` cancels). The panel's "Screenshot" button only attaches the frame to the input box — type your question and press `Enter` (`Shift+Enter` for a new line).
-- **Template.** Pick a template in the list next to the buttons — it is appended to the request. "No template" means your text only.
-- **Ask about the sound.** Press `Ctrl+Shift+Alt+2` — listening starts. Recognized segments appear in the feed as yellow cards and, with "Auto-answer" on (default), are sent to the model immediately. Auto-answer can be disabled in "Settings → Audio" — then the segment is sent manually via the "By transcript" button. By default both system sound and microphone are captured; sources and devices are selected in the audio settings. Long phrases are capped at 45 seconds; a ~1 s pause ends a segment.
-- **Stop.** "Stop" or `Esc` stops generation; pressing the hotkey again resumes listening.
-- **New chat / context.** "New" starts a clean conversation. In the "⋯" menu: "Clear context" (messages stay in the feed but the model no longer sees them), "Hide window", "Exit". The chat feed can be scrolled with global `Ctrl+Alt+Up` / `Ctrl+Alt+Down` from any application without activating the assistant window.
-- **History.** The "History" button opens, deletes or clears local conversations. See `docs/USER_GUIDE.md`.
-
-### Repository layout
-
-| Path | Purpose |
-|---|---|
-| `SystemControlPanel/` | WPF app: App, windows, ViewModel, MarkdownView, tray, hotkeys, region selection |
-| `SystemControlPanel.Domain/` | Models, settings, interfaces, templates, `SecurityBoundaries`, exceptions |
-| `SystemControlPanel.Application/` | `PromptBuilder`, `AudioSegmenter`, `WavEncoder`, `TranscriptionQueue`, `RuntimeSettings`, error formatting, `HotkeyGesture` |
-| `SystemControlPanel.Infrastructure/` | DeepSeek (chat/vision/ASR), GDI screen capture, WPF PNG encoding, NAudio capture, JSON settings, Credential Manager, DPAPI, SQLite history |
-| `SystemControlPanel.Tests/` | 74 automated tests, incl. 2 optional desktop smoke tests |
-| `docs/` | Architecture, ADRs, user guide, installation, spec implementation matrix |
-| `scripts/publish.ps1` | Self-contained build publishing |
-
-### Tests
-
-```powershell
-dotnet test SystemControlPanel.Tests\SystemControlPanel.Tests.csproj
-```
-
-Covered: audio segmentation and WAV, PCM conversion, prompts and context, the DeepSeek client (SSE, vision, retries, Retry-After, errors), ASR (multipart, errors), JSON settings, SQLite + DPAPI, DB content encryption, error formatting, hotkey gesture parsing, PNG encoding and thumbnails, `MainViewModel` (send, streaming, error/retry, missing key, screenshot scenario, immediate hotkey send, templates, window visibility), XAML window loading with dark-theme resources (transparency binding checks).
-
-Two desktop tests succeed by default and perform real actions only when `SCP_RUN_DESKTOP_TESTS=1` (primary monitor capture, WASAPI loopback start):
+Два теста из `DesktopIntegrationTests` по умолчанию ничего не проверяют и сразу завершаются успешно. Чтобы реально проверить захват основного монитора и запуск WASAPI loopback на рабочем столе:
 
 ```powershell
 $env:SCP_RUN_DESKTOP_TESTS = '1'
-dotnet test SystemControlPanel.Tests\SystemControlPanel.Tests.csproj --filter "FullyQualifiedName~DesktopIntegrationTests"
+dotnet test SystemControlPanel.Tests\SystemControlPanel.Tests.csproj -c Release --filter "FullyQualifiedName~DesktopIntegrationTests"
 Remove-Item Env:\SCP_RUN_DESKTOP_TESTS
 ```
 
-### Publishing a self-contained build
+**Одиночный exe для релиза:**
+
+```powershell
+.\scripts\publish-release.ps1 -Runtime win-x64 -Configuration Release -Output artifacts\release\v1.0.6-win-x64
+```
+
+Скрипт делает self-contained single-file публикацию с native libraries внутри и сжатием. Результат — один `SystemControlPanel.exe`.
+
+**Self-contained каталог из множества файлов:**
 
 ```powershell
 .\scripts\publish.ps1
 ```
 
-Output: `artifacts\publish\win-x64\SystemControlPanel.exe` plus the bundled .NET/WPF files. No MSI (WiX) installer in this iteration — see `docs/INSTALL.md`.
+Результат — `artifacts\publish\win-x64\` с exe и зависимостями.
 
-### Documentation
-
-- `docs/ARCHITECTURE.md` — layers, data flow, storage, security, boundaries.
-- `docs/USER_GUIDE.md` — user guide.
-- `docs/INSTALL.md` — building, publishing, uninstalling, app data.
-- `docs/TZ_IMPLEMENTATION_MATRIX.md` — what is implemented, what is deferred and why.
-- `docs/adr/` — architecture decision records.
-- `CHANGELOG.md` — release history.
-
-### Privacy and legal notice
-
-- Screen images, audio and request texts are sent to the **DeepSeek API** (or another configured HTTPS gateway) and processed under the provider's policy. **Do not send data that must not be shared with third parties.**
-- Recording and transcribing conversations is allowed **only with the participants' consent** and in accordance with applicable law. The user is responsible for compliance.
-- The API key is stored in the Windows Credential Manager. Keys and conversation content are never written to logs.
-- The app does not bypass DRM or protected windows: such areas may be captured as a black screen.
+В репозитории нет GitHub Actions workflow: релизный exe собирается и прикрепляется к GitHub Release вручную.
 
 ---
+
+## Приватность и локальные данные
+
+- **API-ключ** хранится как generic credential Windows Credential Manager с именем `SystemControlPanel:DeepSeekApiKey`. В `settings.json`, историю и логи он не записывается.
+- **Настройки:** `%LOCALAPPDATA%\SystemControlPanel\settings.json`. Это обычный JSON без шифрования; в нём могут быть системный промпт, пользовательские шаблоны, выбранные устройства и остальные параметры.
+- **История:** `%LOCALAPPDATA%\SystemControlPanel\history.db` (SQLite). Через DPAPI в области текущего пользователя шифруются заголовки диалогов, тексты сообщений, тексты ошибок и миниатюры. Идентификаторы, временные метки, роли, статусы, модель, счётчики токенов, размеры вложений и метаданные транскриптов хранятся открыто. Файл истории в целом не зашифрован.
+- **Логи:** `%LOCALAPPDATA%\SystemControlPanel\logs`, Serilog с посуточной ротацией, лимитом 10 МиБ на файл и хранением до пяти файлов. Логи не шифруются. В явных сообщениях нет текста переписки, ключа, аудио и изображений; пишутся события запуска, размеры кадров, источники звука, имена сочетаний клавиш, коды/статусы ошибок и тексты исключений.
+- **Что уходит провайдеру:** системный промпт, последние реплики контекста, текущий текст и при наличии текущее PNG-изображение — на `chat/completions`; WAV-сегменты — на ASR-endpoint. При автоответе распознанный текст уходит в чат. Полный PNG и WAV-сегменты не записываются в `history.db`; они находятся в оперативной памяти и передаются по сети. В историю может сохраняться только зашифрованная миниатюра (до 320 px), если включено её хранение.
+- **Сеть:** отдельной телеметрии, проверки обновлений или обращений к другим серверам в коде нет; запросы идут на настроенный `BaseUrl`.
+- Приложение не является средством анонимности: провайдер получает содержимое запросов и обрабатывает его по своей политике. Не отправляйте данные, которые нельзя передавать третьим лицам.
+- Запись и расшифровка разговоров допускаются только с согласия участников и в соответствии с применимым законодательством. Пользователь отвечает за соблюдение этих требований и правил площадки, где используется приложение.
+- Удалить локальные данные можно вручную: удалите `%LOCALAPPDATA%\SystemControlPanel` и при необходимости запись `SystemControlPanel:DeepSeekApiKey` в Credential Manager.
+
+---
+
+## Ограничения и известные особенности
+
+- **Скрытие от захвата и click-through** реализованы в `MainWindow`, но описаны как отсутствующие в `SecurityBoundaries.cs`, `FirstRunWindow.xaml`, вкладке «О программе» и комментариях. До исправления этих текстов доверяйте коду `MainWindow.xaml.cs`.
+- **ASR-endpoint нестандартный:** `/v1/tools/asr`; без его поддержки со стороны провайдера голосовой ввод не заработает.
+- **Сочетание click-through** (`HotkeyToggleMouse`) не выведено в UI и не копируется в `AppSettings.Clone`: сохранение настроек сбрасывает его на `Ctrl+Shift+Alt+4`.
+- **Режим «оба источника»** дублирует распознавание: каналы не смешиваются и не синхронизируются.
+- **Thinking** не показывает рассуждения модели; отображение ограничено итоговым `content` и необязательной статистикой `usage`.
+- **Модели** выбираются из жёстко заданного списка либо из ответа `/models`; вручную ввести отсутствующую в списке модель через UI нельзя. Значение по умолчанию `deepseek-flash` зависит от того, принимает ли его выбранный сервис.
+- **Нет:** установщика/MSI, подписи кода, автообновления, автозапуска, проверки единственного экземпляра, GitHub Actions. Автозапуск и обновления не реализованы в коде.
+- **Контекст и история:** «Очистить контекст» не сохраняется как состояние диалога — повторное открытие из истории снова включает его сообщения в контекст.
+- **Аварийные ситуации:** ошибка `SetWindowDisplayAffinity` только пишется в debug-вывод и не сообщается пользователю. Некоторые защищённые окна и DRM-контент могут попасть в скриншот чёрными; обхода такой защиты нет.
+
+---
+
+## Структура репозитория
+
+| Путь | Назначение |
+|---|---|
+| `SystemControlPanel/` | WPF-приложение: окна, ViewModel, Markdown-контрол, трей, глобальные горячие клавиши, выбор области |
+| `SystemControlPanel.Domain/` | Модели, настройки, шаблоны, интерфейсы, ошибки, `SecurityBoundaries` (устаревшие декларации) |
+| `SystemControlPanel.Application/` | Сборка промптов, сегментация и WAV, очередь распознавания, форматирование ошибок, разбор горячих клавиш |
+| `SystemControlPanel.Infrastructure/` | HTTP-клиенты chat/ASR, GDI-захват, WPF PNG-кодирование, NAudio, JSON-настройки, Credential Manager, DPAPI, SQLite |
+| `SystemControlPanel.Tests/` | 75 тестов xUnit, включая два опциональных desktop-теста |
+| `scripts/publish.ps1` | Self-contained публикация каталогом |
+| `scripts/publish-release.ps1` | Self-contained публикация одним сжатым exe |
+
+---
+
+## English summary
+
+SystemControlPanel is a Windows x64 WPF desktop AI client. It sends a screenshot and/or speech transcription to a configurable HTTPS AI service, streams chat replies, optionally answers recognized speech automatically, and keeps a local SQLite conversation history with DPAPI-protected text and thumbnails.
+
+**Actual v1.0.6 behavior differs from several in-app messages:** the main window requests exclusion from screen capture via `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, is absent from the taskbar and Alt+Tab, and starts click-through. Press `Ctrl+Shift+Alt+4` to make it clickable. Defaults are 110 seconds per audio segment, 5 seconds of silence, and two independent audio channels for system sound and microphone. ASR uses the non-standard endpoint `/v1/tools/asr`. Download the self-contained, unsigned executable from [GitHub Releases](https://github.com/LogicStackDev/AI-Assistant/releases/tag/v1.0.6).
