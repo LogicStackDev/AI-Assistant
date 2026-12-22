@@ -80,7 +80,7 @@ Serilog, Markdig, xUnit**.
 ## Быстрый старт
 
 ```powershell
-cd C:\Users\SergeevMD\source\repos\SystemControlPanel
+cd ...\SystemControlPanel
 dotnet build SystemControlPanel.slnx -c Release
 dotnet run --project SystemControlPanel\SystemControlPanel.csproj -c Release
 ```
