@@ -11,13 +11,16 @@ public sealed class AudioSegmenter
 {
     public const int SampleRate = 16000;
     public const int FrameMilliseconds = 20;
+    public const int PreRollMilliseconds = 200;
     private const int FrameSamples = SampleRate / 1000 * FrameMilliseconds; // 320 сэмплов
+    private const int PreRollSamples = SampleRate / 1000 * PreRollMilliseconds;
 
     private readonly double _threshold;
     private readonly int _silenceTimeoutMs;
     private readonly int _maxSegmentSamples;
     private readonly short[] _frame = new short[FrameSamples];
     private readonly List<short> _segment = new();
+    private readonly List<short> _preRoll = new();
 
     private int _frameFill;
     private long _frameStartSample;
@@ -44,6 +47,7 @@ public sealed class AudioSegmenter
         _silenceMs = 0;
         _segmentStartSample = 0;
         _segment.Clear();
+        _preRoll.Clear();
     }
 
     /// <summary>
@@ -106,13 +110,23 @@ public sealed class AudioSegmenter
         {
             if (!isSpeech)
             {
+                RememberPreRoll(frame, count);
                 return;
             }
 
             _inSegment = true;
-            _segmentStartSample = frameStartSample;
             _silenceMs = 0;
             _segment.Clear();
+            if (_preRoll.Count > 0)
+            {
+                _segment.AddRange(_preRoll);
+                _segmentStartSample = Math.Max(0, frameStartSample - _preRoll.Count);
+                _preRoll.Clear();
+            }
+            else
+            {
+                _segmentStartSample = frameStartSample;
+            }
         }
 
         for (var i = 0; i < count; i++)
@@ -132,6 +146,20 @@ public sealed class AudioSegmenter
         if (_silenceMs >= _silenceTimeoutMs || _segment.Count >= _maxSegmentSamples)
         {
             Emit(_segmentStartSample, produced);
+        }
+    }
+
+    /// <summary>Хранит последние кадры перед началом речи, чтобы не обрезать первый слог.</summary>
+    private void RememberPreRoll(short[] frame, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            _preRoll.Add(frame[i]);
+        }
+
+        if (_preRoll.Count > PreRollSamples)
+        {
+            _preRoll.RemoveRange(0, _preRoll.Count - PreRollSamples);
         }
     }
 

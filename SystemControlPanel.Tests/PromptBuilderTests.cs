@@ -49,6 +49,53 @@ public sealed class PromptBuilderTests
         Assert.Equal("user", message.Role);
     }
 
+    [Fact]
+    public void BuildRequest_DropsOrphanedAssistantAnswerAtStartOfContextWindow()
+    {
+        var settings = new AppSettings { ContextMessages = 3, ResponseLanguage = "ru" };
+        var messages = new List<ChatMessage>
+        {
+            new() { Role = MessageRole.User, Text = "вопрос 1" },
+            new() { Role = MessageRole.Assistant, Text = "ответ 1", Status = MessageStatus.Complete },
+            new() { Role = MessageRole.User, Text = "вопрос 2" },
+            new() { Role = MessageRole.Assistant, Text = "ответ 2", Status = MessageStatus.Complete },
+        };
+
+        var request = _builder.BuildRequest(settings, messages, "текущий вопрос");
+
+        Assert.Equal(new[] { "вопрос 2", "ответ 2", "текущий вопрос" }, request.Messages.Select(m => m.Text));
+        Assert.Equal(new[] { "user", "assistant", "user" }, request.Messages.Select(m => m.Role));
+        Assert.Contains(PromptBuilder.ContextInstruction, request.SystemPrompt);
+    }
+
+    [Fact]
+    public void BuildRequest_ExplainsCurrentAndPreviousImagesSeparately()
+    {
+        var settings = new AppSettings { ContextMessages = 5 };
+        var messages = new List<ChatMessage>
+        {
+            new()
+            {
+                Role = MessageRole.User,
+                Text = "Что на этом изображении?",
+                Attachment = new ScreenshotAttachment(new byte[] { 1 }, 100, 100, 1234),
+            },
+            new() { Role = MessageRole.Assistant, Text = "На нём график.", Status = MessageStatus.Complete },
+        };
+
+        var request = _builder.BuildRequest(
+            settings,
+            messages,
+            "А теперь текущее?",
+            new AiImage(new byte[] { 9 }, "image/png"));
+
+        Assert.Contains(PromptBuilder.ContextInstruction, request.SystemPrompt);
+        Assert.Contains(PromptBuilder.ImageInstruction, request.SystemPrompt);
+        Assert.Contains(PromptBuilder.PreviousImageInstruction, request.SystemPrompt);
+        Assert.Equal(new[] { "Что на этом изображении?", "На нём график.", "А теперь текущее?" }, request.Messages.Select(m => m.Text));
+        Assert.NotNull(request.Messages[^1].Image);
+    }
+
     [Theory]
     [InlineData("что тут?", "Объясни.", true, "что тут?\n\nОбъясни.")]
     [InlineData("что тут?", null, false, "что тут?")]

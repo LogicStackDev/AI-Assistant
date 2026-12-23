@@ -332,7 +332,7 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    public string ContextMessagesText => Settings.ContextMessages.ToString(CultureInfo.InvariantCulture);
+    public string ContextMessagesText => Settings.ContextMessages.ToString(CultureInfo.InvariantCulture) + " репл.";
 
     public double MaxSegmentSecondsValue
     {
@@ -350,6 +350,23 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string MaxSegmentSecondsText => Settings.MaxSegmentSeconds + " с";
+
+    public double SilenceTimeoutSecondsValue
+    {
+        get => Math.Round(Settings.SilenceTimeoutMs / 1000.0, 2);
+        set
+        {
+            var milliseconds = (int)Math.Round(Math.Clamp(value, 0.25, 10.0) * 1000);
+            if (Settings.SilenceTimeoutMs != milliseconds)
+            {
+                Settings.SilenceTimeoutMs = milliseconds;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SilenceTimeoutSecondsText));
+            }
+        }
+    }
+
+    public string SilenceTimeoutSecondsText => (Settings.SilenceTimeoutMs / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + " с";
 
     public double VadThresholdValue
     {

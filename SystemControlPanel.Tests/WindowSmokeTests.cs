@@ -98,6 +98,53 @@ public sealed class WindowSmokeTests
                 mainWindow.UpdateLayout();
                 Assert.Equal(100, mainVm.WindowOpacityPercent);
                 Assert.InRange(mainWindow.Opacity, 0.99, 1.001);
+
+                var chatScroll = Assert.IsType<ScrollViewer>(mainWindow.FindName("ChatScroll"));
+                for (var i = 0; i < 30; i++)
+                {
+                    mainVm.Messages.Add(new ChatMessageViewModel(new ChatMessage
+                    {
+                        Role = MessageRole.Assistant,
+                        Text = "Длинный ответ для проверки плавной прокрутки " + i,
+                    }));
+                }
+
+                PumpDispatcher(60);
+                mainWindow.UpdateLayout();
+                Assert.True(chatScroll.ScrollableHeight > 0);
+                chatScroll.ScrollToVerticalOffset(chatScroll.ScrollableHeight / 2);
+                mainWindow.UpdateLayout();
+
+                var beforeDown = chatScroll.VerticalOffset;
+                mainWindow.ScrollChatDown();
+                Assert.Equal(beforeDown, chatScroll.VerticalOffset, 3);
+                PumpDispatcher(450);
+                var downDistance = chatScroll.VerticalOffset - beforeDown;
+                Assert.InRange(downDistance, 10, chatScroll.ViewportHeight * 0.5);
+
+                var beforeUp = chatScroll.VerticalOffset;
+                mainWindow.ScrollChatUp();
+                Assert.Equal(beforeUp, chatScroll.VerticalOffset, 3);
+                PumpDispatcher(450);
+                var upDistance = beforeUp - chatScroll.VerticalOffset;
+                Assert.InRange(upDistance, 10, chatScroll.ViewportHeight * 0.5);
+
+                chatScroll.ScrollToVerticalOffset(chatScroll.ScrollableHeight / 2);
+                mainWindow.UpdateLayout();
+                var beforeWheelDown = chatScroll.VerticalOffset;
+                mainWindow.ScrollChatByWheel(-120);
+                Assert.Equal(beforeWheelDown, chatScroll.VerticalOffset, 3);
+                PumpDispatcher(250);
+                var wheelDownDistance = chatScroll.VerticalOffset - beforeWheelDown;
+                Assert.True(wheelDownDistance > 2);
+                Assert.True(wheelDownDistance < downDistance);
+
+                var beforeWheelUp = chatScroll.VerticalOffset;
+                mainWindow.ScrollChatByWheel(120);
+                Assert.Equal(beforeWheelUp, chatScroll.VerticalOffset, 3);
+                PumpDispatcher(250);
+                Assert.True(beforeWheelUp - chatScroll.VerticalOffset > 2);
+
                 mainWindow.Close();
 
                 ShowOffscreen(firstRun);
@@ -126,6 +173,22 @@ public sealed class WindowSmokeTests
 
         Assert.True(done.Wait(TimeSpan.FromSeconds(30)), "Загрузка окон не завершилась за 30 секунд.");
         Assert.Null(failure);
+    }
+
+    private static void PumpDispatcher(int milliseconds)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(milliseconds),
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
     }
 
     private static void ShowOffscreen(Window window)

@@ -17,7 +17,7 @@
             <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6" FontSize="12" LineHeight="18"
                        Text="Ассистент по вашей команде прикрепляет скриншот и/или распознаёт звук, отправляет их в DeepSeek API и показывает ответ в плавающей панели. Ключ хранится только в Windows Credential Manager."/>
             <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6" FontSize="12" LineHeight="18" Margin="0,8,0,0"
-                       Text="Приложение работает открыто: окно видно при демонстрации экрана, процесс — в диспетчере задач. Запись разговоров допускается только с согласия участников."/>
+                       Text="Основное окно после запуска не показывается в панели задач и Alt+Tab, по умолчанию работает в click-through (переключатель Ctrl+Shift+Alt+4) и пытается исключить себя из захвата экрана. Процесс виден в диспетчере задач. Запись разговоров допускается только с согласия участников."/>
 
             <TextBlock Text="API-ключ DeepSeek" Style="{StaticResource FieldLabelStyle}" Margin="0,14,0,4"/>
             <PasswordBox x:Name="KeyBox" Height="32" Padding="8,5" FontSize="13" KeyDown="OnKeyDown"/>

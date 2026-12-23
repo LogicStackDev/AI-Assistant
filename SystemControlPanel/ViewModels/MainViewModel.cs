@@ -54,7 +54,8 @@ public sealed class MainViewModel : ObservableObject
     private BitmapImage? _pendingThumbnail;
     private ChatMessage? _lastUserForRetry;
     private AiImage? _lastImageForRetry;
-    private string? _pendingAutoTranscript;
+    private readonly Queue<string> _pendingAutoTranscripts = new();
+    private bool _drainingAutoTranscripts;
     private int _contextStartIndex;
     private int _pendingTranscriptions;
     private bool _acceptSegments;
@@ -212,6 +213,24 @@ public sealed class MainViewModel : ObservableObject
         private set => SetProperty(ref _statusText, value);
     }
 
+    /// <summary>Показывает, сколько последних реплик реально попадёт в следующий запрос модели.</summary>
+    public string ContextStatusText
+    {
+        get
+        {
+            var limit = Math.Clamp(_runtime.Current.ContextMessages, 0, 50);
+            if (limit == 0)
+            {
+                return "Контекст для модели выключен";
+            }
+
+            var count = PromptBuilder.SelectContextMessages(
+                _activeDialog.Messages.Skip(_contextStartIndex),
+                limit).Count;
+            return $"Контекст для модели: {count} из {limit} последних реплик";
+        }
+    }
+
     public Brush StatusBrush
     {
         get => _statusBrush;
@@ -325,9 +344,10 @@ public sealed class MainViewModel : ObservableObject
         RefreshApiKeyState();
         if (!_runtime.Current.AutoAnswer)
         {
-            _pendingAutoTranscript = null;
+            _pendingAutoTranscripts.Clear();
         }
 
+        OnPropertyChanged(nameof(ContextStatusText));
         RefreshStatus();
         RaiseCommandStates();
     }
@@ -635,9 +655,10 @@ public sealed class MainViewModel : ObservableObject
         }
 
         _contextStartIndex = _activeDialog.Messages.Count;
-        _pendingAutoTranscript = null;
+        _pendingAutoTranscripts.Clear();
         SetCanRetry(false);
         AddSystemNotice("Контекст для модели очищен. Сообщения остались в ленте.");
+        OnPropertyChanged(nameof(ContextStatusText));
         RefreshStatus();
     }
 
@@ -847,10 +868,40 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        if (_runtime.Current.AutoAnswer && _pendingAutoTranscript is { Length: > 0 } pending)
+        if (!_drainingAutoTranscripts)
         {
-            _pendingAutoTranscript = null;
-            await AnswerTranscriptInternalAsync(pending, isAuto: true).ConfigureAwait(true);
+            await DrainPendingAutoTranscriptsAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Последовательно отвечает на фрагменты речи, пришедшие во время генерации, не теряя их.
+    /// Вложенный вызов из <see cref="GenerateAssistantReplyAsync"/> не запускает второй цикл.
+    /// </summary>
+    private async Task DrainPendingAutoTranscriptsAsync()
+    {
+        if (_drainingAutoTranscripts)
+        {
+            return;
+        }
+
+        _drainingAutoTranscripts = true;
+        try
+        {
+            while (_runtime.Current.AutoAnswer && _pendingAutoTranscripts.Count > 0 && !IsGenerating)
+            {
+                var transcript = _pendingAutoTranscripts.Dequeue();
+                await AnswerTranscriptInternalAsync(transcript, isAuto: true).ConfigureAwait(true);
+                if (!HasApiKey)
+                {
+                    _pendingAutoTranscripts.Clear();
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _drainingAutoTranscripts = false;
         }
     }
 
@@ -860,7 +911,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (isAuto)
             {
-                _pendingAutoTranscript = transcript;
+                _pendingAutoTranscripts.Enqueue(transcript);
             }
 
             return;
@@ -1080,9 +1131,9 @@ public sealed class MainViewModel : ObservableObject
 
         if (_runtime.Current.AutoAnswer)
         {
-            if (IsGenerating)
+            if (IsGenerating || _drainingAutoTranscripts)
             {
-                _pendingAutoTranscript = text;
+                _pendingAutoTranscripts.Enqueue(text);
             }
             else
             {
@@ -1146,11 +1197,12 @@ public sealed class MainViewModel : ObservableObject
         _contextStartIndex = 0;
         _lastUserForRetry = null;
         _lastImageForRetry = null;
-        _pendingAutoTranscript = null;
+        _pendingAutoTranscripts.Clear();
         _lastError = null;
         SetCanRetry(false);
         ClearPendingAttachmentInternal();
         OnPropertyChanged(nameof(CanRetry));
+        OnPropertyChanged(nameof(ContextStatusText));
         RaiseCommandStates();
     }
 
@@ -1207,6 +1259,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasMessages));
         OnPropertyChanged(nameof(EmptyStateVisibility));
         OnPropertyChanged(nameof(CanAnswerTranscript));
+        OnPropertyChanged(nameof(ContextStatusText));
         AnswerTranscriptCommand.NotifyCanExecuteChanged();
     }
 
@@ -1223,6 +1276,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(StopVisibility));
         OnPropertyChanged(nameof(CanSend));
         OnPropertyChanged(nameof(CanAnswerTranscript));
+        OnPropertyChanged(nameof(ContextStatusText));
         RefreshStatus();
         RaiseCommandStates();
     }

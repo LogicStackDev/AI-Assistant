@@ -48,6 +48,38 @@ public sealed class MainViewModelTests
         }
     }
 
+    private sealed class BlockingAiProvider : IAiProvider
+    {
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public List<AiRequest> Requests { get; } = new();
+        public Task Started => _started.Task;
+        public void Release() => _release.TrySetResult();
+
+        public Task<IReadOnlyList<string>> GetModelsAsync(CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IReadOnlyList<string>>(new[] { "deepseek-flash" });
+        }
+
+        public async IAsyncEnumerable<AiStreamChunk> StreamAsync(
+            AiRequest request,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            Requests.Add(request);
+            var call = Requests.Count;
+            if (call == 1)
+            {
+                _started.TrySetResult();
+                await _release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await Task.Yield();
+            yield return new AiStreamChunk(ContentDelta: $"Ответ {call}");
+            yield return new AiStreamChunk(Usage: new TokenUsage(10, 5, 0, 15));
+        }
+    }
+
     private sealed class FakeHistoryRepository : IHistoryRepository
     {
         public List<Dialog> Dialogs { get; } = new();
@@ -166,7 +198,7 @@ public sealed class MainViewModelTests
         public RuntimeSettings Runtime { get; }
         public MainViewModel ViewModel { get; }
 
-        public Environment(string? apiKey = "sk-test")
+        public Environment(string? apiKey = "sk-test", IAiProvider? aiProvider = null)
         {
             Secrets = new InMemorySecretStore(apiKey);
             var settings = new AppSettings { ContextMessages = 10, ChatFontSize = 13, WindowOpacity = 1.0, Topmost = true };
@@ -177,7 +209,7 @@ public sealed class MainViewModelTests
             ViewModel = new MainViewModel(
                 runtime,
                 Secrets,
-                Ai,
+                aiProvider ?? Ai,
                 new FakeScreenCapture(),
                 new WpfImageEncoder(),
                 new FakeAudioCaptureService(),
@@ -431,6 +463,68 @@ public sealed class MainViewModelTests
         var request = Assert.Single(env.Ai.Requests);
         Assert.StartsWith("Что такое HTTP?", request.Messages[^1].Text);
         Assert.Contains("краткую суть", request.Messages[^1].Text);
+
+        await vm.ShutdownAsync();
+    }
+
+    [Fact]
+    public async Task ContextStatus_ShowsActuallySentContextAndResetsOnClear()
+    {
+        var env = new Environment();
+        var vm = env.ViewModel;
+
+        vm.InputText = "Первый вопрос";
+        await vm.SendAsync();
+
+        Assert.Equal("Контекст для модели: 2 из 10 последних реплик", vm.ContextStatusText);
+        Assert.Equal("Первый вопрос", Assert.Single(env.Ai.Requests[0].Messages).Text);
+
+        vm.ClearContext();
+
+        Assert.Equal("Контекст для модели: 0 из 10 последних реплик", vm.ContextStatusText);
+
+        vm.InputText = "Второй вопрос";
+        await vm.SendAsync();
+
+        Assert.Equal("Контекст для модели: 2 из 10 последних реплик", vm.ContextStatusText);
+        Assert.Equal("Второй вопрос", Assert.Single(env.Ai.Requests[1].Messages).Text);
+
+        await vm.ShutdownAsync();
+    }
+
+    [Fact]
+    public async Task AutoAnswer_QueuesEveryTranscriptRecognizedDuringGeneration()
+    {
+        var provider = new BlockingAiProvider();
+        var env = new Environment(aiProvider: provider);
+        var vm = env.ViewModel;
+        var handler = typeof(MainViewModel).GetMethod("HandleTranscriptOutcomeAsync", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(handler);
+
+        vm.InputText = "Запусти длинный ответ";
+        var sendTask = vm.SendAsync();
+        await provider.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(vm.IsGenerating);
+
+        foreach (var text in new[] { "Первая фраза", "Вторая фраза" })
+        {
+            var outcome = new TranscriptOutcome(
+                0,
+                new AudioSegment(new byte[] { 1, 2, 3 }, TimeSpan.Zero, TimeSpan.FromSeconds(1)),
+                new TranscriptResult(text, 1000, "req"),
+                null);
+            await (Task)handler!.Invoke(vm, new object[] { outcome })!;
+        }
+
+        provider.Release();
+        await sendTask.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(3, provider.Requests.Count);
+        Assert.Contains("Первая фраза", provider.Requests[1].Messages[^1].Text);
+        Assert.Contains("Вторая фраза", provider.Requests[2].Messages[^1].Text);
+        Assert.Equal(2, vm.Messages.Count(m => m.Role == MessageRole.Transcript));
+        Assert.Equal(3, vm.Messages.Count(m => m.Role == MessageRole.Assistant));
+        Assert.Equal(8, vm.Messages.Count);
 
         await vm.ShutdownAsync();
     }

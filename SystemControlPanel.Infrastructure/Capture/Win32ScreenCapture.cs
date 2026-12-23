@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Text;
 using SystemControlPanel.Domain.Abstractions;
 using SystemControlPanel.Domain.Models;
 
@@ -22,6 +23,7 @@ public sealed class Win32ScreenCapture : IScreenCapture
     private const uint MonitorInfoPrimary = 1;
     private const uint DibRgbColors = 0;
     private const uint BiRgb = 0;
+    private const uint GwHwndNext = 2;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
@@ -84,6 +86,15 @@ public sealed class Win32ScreenCapture : IScreenCapture
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect lpRect);
@@ -227,12 +238,27 @@ public sealed class Win32ScreenCapture : IScreenCapture
             case CaptureMode.ActiveWindow:
             {
                 var foreground = GetForegroundWindow();
-                _ = GetWindowThreadProcessId(foreground, out var processId);
-                if (foreground == IntPtr.Zero || processId == Environment.ProcessId)
+                if (foreground == IntPtr.Zero)
                 {
-                    // Кнопка «Скриншот» нажата в самом ассистенте — окно самого приложения не снимаем.
-                    var hint = TryGetWindowRect(foreground);
-                    return (hint is not null ? FindMonitorForRect(hint, monitors) : null)?.Bounds ?? MonitorFromCursor(monitors).Bounds;
+                    throw new InvalidOperationException("Активное окно недоступно для захвата.");
+                }
+
+                _ = GetWindowThreadProcessId(foreground, out var processId);
+                if (processId == Environment.ProcessId)
+                {
+                    // Кнопка «Скриншот» нажата в ассистенте: само окно не снимаем,
+                    // а ищем ближайшее видимое окно другого процесса ниже по z-порядку.
+                    var previous = FindPreviousExternalWindow(foreground);
+                    if (previous == IntPtr.Zero)
+                    {
+                        // Предыдущего окна нет (например, приложение только запущено) —
+                        // сохраняем прежний безопасный запасной вариант: монитор ассистента.
+                        var hint = TryGetWindowRect(foreground);
+                        return (hint is not null ? FindMonitorForRect(hint, monitors) : null)?.Bounds
+                               ?? MonitorFromCursor(monitors).Bounds;
+                    }
+
+                    foreground = previous;
                 }
 
                 var rect = TryGetWindowRect(foreground);
@@ -255,6 +281,48 @@ public sealed class Win32ScreenCapture : IScreenCapture
             default:
                 throw new ArgumentOutOfRangeException(nameof(request), request.Mode, "Неизвестный режим захвата.");
         }
+    }
+
+    private static IntPtr FindPreviousExternalWindow(IntPtr foreground)
+    {
+        for (var candidate = GetWindow(foreground, GwHwndNext);
+             candidate != IntPtr.Zero;
+             candidate = GetWindow(candidate, GwHwndNext))
+        {
+            if (!IsWindowVisible(candidate) || IsIconic(candidate))
+            {
+                continue;
+            }
+
+            _ = GetWindowThreadProcessId(candidate, out var processId);
+            if (processId == 0 || processId == Environment.ProcessId || IsShellWindow(candidate))
+            {
+                continue;
+            }
+
+            if (TryGetWindowRect(candidate) is not null)
+            {
+                return candidate;
+            }
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private static bool IsShellWindow(IntPtr hwnd)
+    {
+        var buffer = new StringBuilder(64);
+        if (GetClassName(hwnd, buffer, buffer.Capacity) == 0)
+        {
+            return false;
+        }
+
+        var className = buffer.ToString();
+        return className is "Shell_TrayWnd"
+            or "Shell_SecondaryTrayWnd"
+            or "Progman"
+            or "WorkerW"
+            or "Windows.UI.Core.CoreWindow";
     }
 
     private static ScreenRect? TryGetWindowRect(IntPtr hwnd)

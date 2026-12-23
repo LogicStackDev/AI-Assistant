@@ -92,7 +92,8 @@
 
             <!-- Лента диалога -->
             <Grid Grid.Row="2" Background="{StaticResource SurfaceBrush}">
-                <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,10,10,4">
+                <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,10,10,4"
+                              PreviewMouseWheel="OnChatScrollPreviewMouseWheel" PreviewMouseDown="OnChatScrollPreviewMouseDown">
                     <ItemsControl ItemsSource="{Binding Messages}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:ChatMessageViewModel}">
@@ -149,7 +150,7 @@
                         <TextBlock Margin="0,10,0,0" Foreground="#8E99AA" FontSize="12" TextWrapping="Wrap" LineHeight="19" TextAlignment="Center"
                                    Text="Ctrl+Shift+Alt+1 — снимок экрана сразу уйдёт в модель (с текстом из поля ввода или выбранным шаблоном). Ctrl+Shift+Alt+2 — включить или остановить прослушивание звука. Кнопка «Скриншот» только прикрепляет кадр к вопросу."/>
                         <TextBlock Margin="0,10,0,0" Foreground="#6E7A8B" FontSize="11" TextWrapping="Wrap" LineHeight="17" TextAlignment="Center"
-                                   Text="Ассистент работает открыто: окно видно при демонстрации экрана, процесс — в диспетчере задач. Уменьшите «Видимость окна» сверху, чтобы видеть содержимое под панелью."/>
+                                   Text="Основное окно не показывается в панели задач и Alt+Tab, по умолчанию клики проходят сквозь него (переключатель — Ctrl+Shift+Alt+4), а при создании оно пытается исключить себя из программного захвата экрана. Процесс виден в диспетчере задач. Уменьшите «Видимость окна» сверху, чтобы видеть содержимое под панелью."/>
                     </StackPanel>
                 </Border>
             </Grid>
@@ -206,7 +207,8 @@
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="Enter — отправить · Shift+Enter — новая строка · ИИ может ошибаться, проверяйте ответы" Foreground="#6E7A8B" FontSize="10" Margin="0,7,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding ContextStatusText}" Foreground="#7C889A" FontSize="10" Margin="0,7,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock Text="Enter — отправить · Shift+Enter — новая строка · ИИ может ошибаться, проверяйте ответы" Foreground="#6E7A8B" FontSize="10" Margin="0,3,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
         </Grid>

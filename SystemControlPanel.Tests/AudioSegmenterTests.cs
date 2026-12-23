@@ -47,6 +47,21 @@ public sealed class AudioSegmenterTests
     }
 
     [Fact]
+    public void SpeechAfterSilence_IncludesPreRollInsteadOfClippingOnset()
+    {
+        var segmenter = new AudioSegmenter(maxSegmentSeconds: 30, silenceTimeoutMs: 700, vadThreshold: 0.02);
+        var samples = Silence(300).Concat(Speech(500)).Concat(Silence(800)).ToArray();
+
+        var segment = Assert.Single(segmenter.Push(samples));
+
+        Assert.Equal(TimeSpan.FromMilliseconds(100), segment.StartOffset);
+        Assert.Equal(TimeSpan.FromMilliseconds(1400), segment.Duration);
+        Assert.Equal(44 + 1400 * 16 * 2, segment.WavBytes.Length);
+        Assert.Equal(0, BinaryPrimitives.ReadInt16LittleEndian(segment.WavBytes.AsSpan(44, 2)));
+        Assert.Equal(8000, BinaryPrimitives.ReadInt16LittleEndian(segment.WavBytes.AsSpan(44 + (200 * 16 * 2), 2)));
+    }
+
+    [Fact]
     public void SilenceOnly_EmitsNothing()
     {
         var segmenter = new AudioSegmenter(30, 700, 0.02);

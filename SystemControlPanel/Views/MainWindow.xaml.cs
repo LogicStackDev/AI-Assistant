@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,9 +26,20 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly RuntimeSettings _runtime;
     private readonly Action _onExitRequested;
+    private readonly DispatcherTimer _scrollTimer;
+    private readonly Stopwatch _scrollClock = new();
+    private const double SmoothScrollDurationMs = 220;
+    private const double SmoothScrollWheelDurationMs = 120;
+    private const double SmoothScrollPageFraction = 0.33;
+    private const double SmoothScrollWheelFraction = 0.08;
+    private const double ScrollBottomTolerance = 24;
     private bool _allowClose;
     private bool _scrollQueued;
+    private bool _scrollToEndForced;
     private bool _clickThrough;
+    private double _scrollStartOffset;
+    private double _scrollTargetOffset;
+    private double _scrollDurationMs = SmoothScrollDurationMs;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
@@ -54,6 +66,11 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         DataContext = viewModel;
+        _scrollTimer = new DispatcherTimer(DispatcherPriority.Render)
+        {
+            Interval = TimeSpan.FromMilliseconds(15),
+        };
+        _scrollTimer.Tick += OnScrollAnimationTick;
 
         _viewModel.ScrollToEndRequested += OnScrollToEndRequested;
         _viewModel.Messages.CollectionChanged += OnMessagesChanged;
@@ -199,6 +216,8 @@ public partial class MainWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        StopSmoothScroll();
+        _scrollTimer.Tick -= OnScrollAnimationTick;
         _viewModel.ScrollToEndRequested -= OnScrollToEndRequested;
         _viewModel.Messages.CollectionChanged -= OnMessagesChanged;
         _onExitRequested();
@@ -289,7 +308,7 @@ public partial class MainWindow : Window
 
     private void OnMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        RequestScrollToEnd();
+        RequestScrollToEnd(force: true);
     }
 
     private void OnScrollToEndRequested(object? sender, EventArgs e)
@@ -297,8 +316,18 @@ public partial class MainWindow : Window
         RequestScrollToEnd();
     }
 
-    private void RequestScrollToEnd()
+    private void RequestScrollToEnd(bool force = false)
     {
+        if (force)
+        {
+            _scrollToEndForced = true;
+        }
+
+        if (!_scrollToEndForced && (IsSmoothScrolling || !IsNearBottom()))
+        {
+            return;
+        }
+
         if (_scrollQueued)
         {
             return;
@@ -308,19 +337,112 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
         {
             _scrollQueued = false;
+            var forced = _scrollToEndForced;
+            _scrollToEndForced = false;
+            if (!forced && (IsSmoothScrolling || !IsNearBottom()))
+            {
+                return;
+            }
+
+            StopSmoothScroll();
             ChatScroll.ScrollToEnd();
         }));
     }
 
-    /// <summary>Прокрутка ленты чата на страницу вверх (глобальная горячая клавиша).</summary>
-    public void ScrollChatUp()
+    private bool IsNearBottom()
     {
-        ChatScroll.PageUp();
+        return ChatScroll.ScrollableHeight <= 0
+               || ChatScroll.VerticalOffset >= ChatScroll.ScrollableHeight - ScrollBottomTolerance;
     }
 
-    /// <summary>Прокрутка ленты чата на страницу вниз (глобальная горячая клавиша).</summary>
+    private bool IsSmoothScrolling => _scrollClock.IsRunning;
+
+    /// <summary>Плавно прокручивает ленту чата на страницу вверх (глобальная горячая клавиша).</summary>
+    public void ScrollChatUp()
+    {
+        SmoothScrollBy(-ChatScroll.ViewportHeight * SmoothScrollPageFraction);
+    }
+
+    /// <summary>Плавно прокручивает ленту чата на страницу вниз (глобальная горячая клавиша).</summary>
     public void ScrollChatDown()
     {
-        ChatScroll.PageDown();
+        SmoothScrollBy(ChatScroll.ViewportHeight * SmoothScrollPageFraction);
+    }
+
+    /// <summary>Плавно прокручивает ленту на долю оборота колеса; один щелчок — 8 % видимой области.</summary>
+    public void ScrollChatByWheel(int wheelDelta)
+    {
+        if (wheelDelta == 0)
+        {
+            return;
+        }
+
+        var notches = wheelDelta / 120.0;
+        SmoothScrollBy(-notches * ChatScroll.ViewportHeight * SmoothScrollWheelFraction, SmoothScrollWheelDurationMs);
+    }
+
+    private void SmoothScrollBy(double delta, double durationMs = SmoothScrollDurationMs)
+    {
+        if (double.IsNaN(delta) || Math.Abs(delta) < 0.5)
+        {
+            return;
+        }
+
+        var current = ChatScroll.VerticalOffset;
+        var target = Math.Clamp(current + delta, 0, Math.Max(0, ChatScroll.ScrollableHeight));
+        if (Math.Abs(target - current) < 0.5)
+        {
+            StopSmoothScroll();
+            return;
+        }
+
+        _scrollStartOffset = current;
+        _scrollTargetOffset = target;
+        _scrollDurationMs = durationMs;
+        _scrollClock.Restart();
+        if (!_scrollTimer.IsEnabled)
+        {
+            _scrollTimer.Start();
+        }
+    }
+
+    private void OnScrollAnimationTick(object? sender, EventArgs e)
+    {
+        var progress = Math.Clamp(_scrollClock.Elapsed.TotalMilliseconds / _scrollDurationMs, 0, 1);
+        if (progress >= 1)
+        {
+            var target = _scrollTargetOffset;
+            StopSmoothScroll();
+            ChatScroll.ScrollToVerticalOffset(target);
+            return;
+        }
+
+        var eased = 1 - Math.Pow(1 - progress, 3);
+        var offset = _scrollStartOffset + ((_scrollTargetOffset - _scrollStartOffset) * eased);
+        ChatScroll.ScrollToVerticalOffset(offset);
+    }
+
+    private void StopSmoothScroll()
+    {
+        _scrollTimer.Stop();
+        _scrollClock.Stop();
+    }
+
+    private void OnChatScrollPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var modifiers = Keyboard.Modifiers;
+        if ((modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == (ModifierKeys.Control | ModifierKeys.Alt))
+        {
+            ScrollChatByWheel(e.Delta);
+            e.Handled = true;
+            return;
+        }
+
+        StopSmoothScroll();
+    }
+
+    private void OnChatScrollPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        StopSmoothScroll();
     }
 }

@@ -28,7 +28,7 @@
                     <StackPanel>
                         <TextBlock Text="API-ключ DeepSeek" Style="{StaticResource SectionTitleStyle}"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,0,0,6"
-                                   Text="Ключ хранится только в Windows Credential Manager и никогда не записывается в файлы настроек, историю или логи."/>
+                                   Text="Ключ хранится только в Windows Credential Manager (цель SystemControlPanel:DeepSeekApiKey) и не записывается в файлы настроек, историю или логи."/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -52,12 +52,12 @@
                         <TextBlock Text="Адрес API" Style="{StaticResource FieldLabelStyle}" Margin="0,14,0,3"/>
                         <TextBox Text="{Binding Settings.BaseUrl, UpdateSourceTrigger=PropertyChanged}" Height="30"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,3,0,0"
-                                   Text="Только HTTPS. По умолчанию: https://api.deepseek.com. Допускается адрес OpenAI-совместимого шлюза."/>
+                                   Text="Только HTTPS. По умолчанию: https://api.deepseek.com. Чат использует /chat/completions, список моделей — /models, распознавание речи — /v1/tools/asr (не стандартный OpenAI /audio/transcriptions)."/>
 
                         <TextBlock Text="Модель" Style="{StaticResource FieldLabelStyle}"/>
                         <ComboBox ItemsSource="{Binding AvailableModels}" SelectedItem="{Binding SelectedModel, Mode=TwoWay}" Height="30"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,3,0,0"
-                                   Text="По умолчанию deepseek-flash. Альтернатива — deepseek-v4-pro. После проверки подключения список доступных моделей обновляется из API."/>
+                                   Text="По умолчанию deepseek-flash. Встроенный список: deepseek-flash и deepseek-v4-pro; вручную значение не редактируется. После проверки подключения список заменяется ответом /models, если провайдер его вернул."/>
 
                         <TextBlock Text="Язык ответа" Style="{StaticResource FieldLabelStyle}"/>
                         <ComboBox ItemsSource="{Binding ResponseLanguages}" DisplayMemberPath="Label" SelectedValuePath="Value"
@@ -65,18 +65,20 @@
 
                         <CheckBox Content="Режим размышления модели (thinking): ответы подробнее, но дороже и медленнее" IsChecked="{Binding Settings.ThinkingEnabled}"
                                   Margin="0,14,0,0"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,3,0,0"
+                                   Text="Включает в запросе thinking = enabled и reasoning_effort = high. Текст рассуждений модели в интерфейсе не отображается; статистика токенов появляется, только если провайдер прислал usage."/>
 
-                        <TextBlock Text="Контекст диалога" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,2"/>
+                        <TextBlock Text="Глубина контекста" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,2"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Slider Grid.Column="0" Minimum="0" Maximum="50" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding ContextMessagesValue}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding ContextMessagesText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
+                            <TextBlock Grid.Column="1" Text="{Binding ContextMessagesText}" Width="72" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
                         </Grid>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
-                                   Text="Сколько последних сообщений пользователя и ассистента отправлять модели вместе с новым вопросом."/>
+                                   Text="Модель получает не больше указанного числа последних завершённых реплик пользователя и ассистента. Если история после отсечения начинается с ответа без вопроса, этот ответ отбрасывается. Очистка контекста через «⋯» действует в текущем открытом диалоге."/>
 
                         <TextBlock Text="Системный промпт" Style="{StaticResource FieldLabelStyle}"/>
                         <TextBox Text="{Binding Settings.SystemPrompt, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
@@ -92,6 +94,8 @@
                         <TextBlock Text="Глобальные сочетания" Style="{StaticResource SectionTitleStyle}"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,0,0,10"
                                    Text="Сочетания работают, когда окно ассистента не в фокусе. Формат: Ctrl+Shift+Alt+1, Ctrl+Shift+S, Alt+F2. Нужен хотя бы один модификатор (Ctrl, Alt, Shift, Win) и ровно одна клавиша. Горячая клавиша скриншота сразу отправляет кадр в модель; кнопка «Скриншот» на панели только прикрепляет его к вопросу."/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,-4,0,10"
+                                   Text="Ctrl+Alt+Up/Down плавно прокручивают чат на 33 % видимой области. Ctrl+Alt+колесо мыши работает глобально: один щелчок сдвигает ленту на 8 % области; остальные события колеса передаются системе."/>
 
                         <TextBlock Text="Снимок экрана и немедленная отправка в модель" Style="{StaticResource FieldLabelStyle}"/>
                         <TextBox Text="{Binding Settings.HotkeyScreenshot, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
@@ -102,15 +106,15 @@
                         <TextBlock Text="Показать / скрыть панель" Style="{StaticResource FieldLabelStyle}"/>
                         <TextBox Text="{Binding Settings.HotkeyTogglePanel, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
 
-                        <TextBlock Text="Прокрутка чата вверх" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBlock Text="Плавная прокрутка чата вверх" Style="{StaticResource FieldLabelStyle}"/>
                         <TextBox Text="{Binding Settings.HotkeyScrollUp, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
 
-                        <TextBlock Text="Прокрутка чата вниз" Style="{StaticResource FieldLabelStyle}"/>
+                        <TextBlock Text="Плавная прокрутка чата вниз" Style="{StaticResource FieldLabelStyle}"/>
                         <TextBox Text="{Binding Settings.HotkeyScrollDown, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Left" Height="30"/>
 
                         <Border Background="#1B242F" BorderBrush="#2F3C4F" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,18,0,0">
                             <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6"
-                                       Text="Если сочетание уже занято другим приложением, Windows не позволит его зарегистрировать — ассистент сообщит об этом после сохранения. Приложение не использует клавиатурные хуки: только штатный RegisterHotKey."/>
+                                       Text="Если сочетание уже занято другим приложением, Windows не позволит его зарегистрировать — ассистент сообщит об этом после сохранения. Клавиатурные сочетания работают через штатный RegisterHotKey, без хука клавиатуры. Для Ctrl+Alt+колеса установлен отдельный низкоуровневый хук мыши: такое колесо забирается у других приложений. Переключатель click-through Ctrl+Shift+Alt+4 в этом окне не редактируется, а сохранение настроек сбрасывает его значение."/>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
@@ -135,9 +139,11 @@
                         <Border Background="#1B242F" BorderBrush="#2F3C4F" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,18,0,0">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6"
-                                           Text="Кадр кодируется в PNG и отправляется в модель вместе с вопросом. Перед отправкой показывается миниатюра. В историю сохраняется только миниатюра (её хранение можно отключить), исходный кадр не сохраняется."/>
+                                           Text="Кадр кодируется в PNG и прикладывается только к текущему вопросу; в следующих запросах изображение повторно не отправляется. Кнопка «Скриншот» прикрепляет кадр, горячая клавиша — сразу отправляет. В историю сохраняется только зашифрованная миниатюра (если включена), полный кадр — нет."/>
                                 <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6" Margin="0,6,0,0"
-                                           Text="Захват выполняется средствами GDI. Защищённые окна и DRM-контент могут получиться чёрными — приложение не обходит эту защиту. Окно ассистента обычное: при демонстрации экрана оно видно."/>
+                                           Text="Захват — GDI BitBlt с CAPTUREBLT. В режиме «Активное окно» кнопка внутри ассистента ищет предыдущее внешнее окно, иначе берётся монитор. При создании основное окно вызывает SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE) и пытается скрыть себя из захвата экрана; ошибка вызова не показывается. Окно не отображается в панели задач и Alt+Tab. Защищённые окна и DRM-контент могут быть чёрными; обхода защиты нет."/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#DDB06A" Margin="0,6,0,0"
+                                           Text="Скрытие окна от захвата и click-through могут нарушать правила экзаменов, собеседований и записи. Используйте их только там, где это разрешено."/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -152,7 +158,7 @@
                         <ComboBox ItemsSource="{Binding AudioSources}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                   SelectedValue="{Binding Settings.AudioSource, Mode=TwoWay}" Height="30"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"
-                                   Text="По умолчанию захватываются сразу системный звук и микрофон. Конкретные устройства можно выбрать ниже."/>
+                                   Text="По умолчанию захватываются сразу системный звук и микрофон. Это два независимых канала: они не смешиваются, поэтому одна и та же фраза может распознаться и получить автоответ дважды."/>
 
                         <TextBlock Text="Устройство вывода для системного звука (WASAPI loopback)" Style="{StaticResource FieldLabelStyle}"/>
                         <ComboBox ItemsSource="{Binding LoopbackDevices}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedLoopbackDevice, Mode=TwoWay}" Height="30"/>
@@ -170,7 +176,19 @@
                             <TextBlock Grid.Column="1" Text="{Binding MaxSegmentSecondsText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
                         </Grid>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
-                                   Text="По умолчанию 110 с. Фраза может содержать несколько предложений: она закрывается после 5 с тишины либо по достижении максимальной длины. Лимит DeepSeek ASR — 120 секунд и 8 МиБ на один запрос; приложение не превышает 110 с."/>
+                                   Text="По умолчанию 110 с. Фраза может содержать несколько предложений и закрывается по паузе или по достижении максимальной длины. Лимит DeepSeek ASR — 120 секунд и 8 МиБ на один запрос; приложение не превышает 110 с."/>
+
+                        <TextBlock Text="Пауза, после которой фрагмент считается завершённым" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,2"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider Grid.Column="0" Minimum="0.25" Maximum="10" TickFrequency="0.25" IsSnapToTickEnabled="True" Value="{Binding SilenceTimeoutSecondsValue}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding SilenceTimeoutSecondsText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
+                                   Text="По умолчанию 5 с. Перед началом речи в сегмент добавляется 200 мс звука, чтобы не обрезать первый слог."/>
 
                         <TextBlock Text="Порог чувствительности к речи (VAD)" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,2"/>
                         <Grid>
@@ -182,13 +200,15 @@
                             <TextBlock Grid.Column="1" Text="{Binding VadThresholdText}" Width="56" TextAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="11.5"/>
                         </Grid>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
-                                   Text="Меньше значение — чувствительнее к тихой речи, но больше ложных срабатываний от шума. По умолчанию 0.020."/>
+                                   Text="Порог RMS на 20-мс кадрах (не ML VAD). Чем меньше значение, тем чувствительнее к тихой речи и выше риск ложных срабатываний от шума. По умолчанию 0.020."/>
 
                         <CheckBox Content="Автоответ: каждый распознанный фрагмент сразу отправлять в модель как запрос с выбранным шаблоном (включён по умолчанию)" IsChecked="{Binding Settings.AutoAnswer}" Margin="0,14,0,0"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,3,0,0"
+                                   Text="Пока модель генерирует ответ, новые фрагменты ставятся в очередь и отправляются по одному после завершения. При выключенном автоответе кнопка «По транскрипту» отправит только последний распознанный фрагмент."/>
 
                         <Border Background="#1B242F" BorderBrush="#2F3C4F" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,16,0,0">
                             <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#A9B5C6"
-                                       Text="Сырое аудио не сохраняется: WAV-сегменты живут только в памяти и временно при отправке. Системный звук в монопольном режиме и DRM-защищённый звук могут не захватываться. Запись разговоров допускается только с согласия участников."/>
+                                       Text="Сырое аудио не сохраняется: WAV-сегменты живут в памяти и отправляются на /v1/tools/asr; в историю пишется только распознанный текст. Системный звук в монопольном режиме и DRM-защищённый звук могут не захватываться. Запись разговоров допускается только с согласия участников."/>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
@@ -251,7 +271,7 @@
                         <CheckBox Content="Показывать иконку в области уведомлений (трее)" IsChecked="{Binding Settings.ShowTrayIcon}" Margin="0,6,0,0"/>
                         <CheckBox Content="При закрытии окна сворачивать в трей (если иконка в трее включена)" IsChecked="{Binding Settings.MinimizeToTray}" Margin="0,6,0,0"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,5,0,0"
-                                   Text="Трей — обычная иконка уведомлений, её можно отключить. Процесс приложения всегда отображается в диспетчере задач; скрытых режимов нет."/>
+                                   Text="Трей — обычная необязательная иконка уведомлений. Процесс всегда виден в диспетчере задач. Основное окно не показывается в панели задач и Alt+Tab; при запуске включается click-through (клики проходят сквозь окно), переключатель — Ctrl+Shift+Alt+4. При создании окно пытается исключить себя из программного захвата экрана."/>
 
                         <TextBlock Text="История" Style="{StaticResource SectionTitleStyle}" Margin="0,18,0,4"/>
                         <TextBlock Text="Срок хранения истории" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,3"/>
@@ -259,7 +279,7 @@
                                   SelectedValue="{Binding Settings.HistoryRetentionDays, Mode=TwoWay}" Width="200" HorizontalAlignment="Left" Height="30"/>
                         <CheckBox Content="Хранить миниатюры скриншотов в истории (в зашифрованном виде)" IsChecked="{Binding Settings.StoreThumbnails}" Margin="0,10,0,0"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,5,0,0"
-                                   Text="История хранится локально в SQLite в %LOCALAPPDATA%\SystemControlPanel и шифруется DPAPI. Сырые кадры и аудио не сохраняются. Очистить историю можно в окне «История». При удалении приложения данные удаляются по выбору пользователя (см. docs/INSTALL.md)."/>
+                                   Text="Данные лежат в %LOCALAPPDATA%\SystemControlPanel. В SQLite через DPAPI текущего пользователя шифруются только заголовки, тексты сообщений, ошибки и миниатюры; роли, время, модель, токены и метаданные хранятся открыто. Полные PNG и WAV не сохраняются. Срок хранения удаляет устаревшие диалоги при запуске, раз в сутки и после сохранения настроек. Очистить историю можно в окне «История»; удаление exe не удаляет эти данные — папку нужно удалить вручную."/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -269,26 +289,26 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
                     <StackPanel MaxWidth="600" HorizontalAlignment="Left">
                         <TextBlock Text="ИИ-ассистент рабочего стола" Style="{StaticResource SectionTitleStyle}" FontSize="16"/>
-                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Версия 1.0.6 · C# / .NET 10 / WPF · DeepSeek API (чат, vision, ASR) · Windows 11 x64"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Версия 1.0.7 · C# / .NET 10 / WPF · DeepSeek API (чат, vision, ASR) · Windows 11 x64"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
-                                   Text="Ассистент по явной команде пользователя прикрепляет скриншот и/или распознаёт системный звук и микрофон, отправляет данные в DeepSeek API и показывает ответ. Данные экрана и звука обрабатываются внешним сервисом по его политике конфиденциальности."/>
+                                   Text="Ассистент по явной команде пользователя прикрепляет скриншот и/или распознаёт системный звук и микрофон, отправляет данные в DeepSeek API и показывает ответ. Это не автономный агент: приложение не управляет компьютером, не перехватывает клавиатуру и не захватывает экран или звук без команды. Данные обрабатываются внешним сервисом по его политике конфиденциальности."/>
 
                         <Border Background="#2A2214" BorderBrush="#5A451C" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,16,0,0">
                             <StackPanel>
-                                <TextBlock Text="Границы безопасности — что намеренно НЕ реализовано" FontSize="12.5" FontWeight="SemiBold" Foreground="#E0B46A" Margin="0,0,0,6"/>
-                                <TextBlock Text="• Защита от захвата экрана" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5"/>
-                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Окно ассистента видно при демонстрации экрана, записи экрана и в инструментах проверки. SetWindowDisplayAffinity (WDA_EXCLUDEFROMCAPTURE) и аналогичные механизмы не вызываются."/>
-                                <TextBlock Text="• Сокрытие из диспетчера задач" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
-                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Процесс SystemControlPanel всегда отображается в диспетчере задач. Приложение не повышает привилегии, не устанавливает драйверы и не внедряется в другие процессы."/>
-                                <TextBlock Text="• Обход прокторинга и скрытые режимы" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
-                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="В приложении нет скрытых режимов, кейлоггера, автозапуска без ведома пользователя и функций обхода экзаменационного или иного контроля."/>
-                                <TextBlock Text="• Трей" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
-                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Иконка в трее — обычная иконка уведомлений. Её можно отключить; процесс при этом виден в диспетчере задач."/>
+                                <TextBlock Text="Как устроены окно и безопасность" FontSize="12.5" FontWeight="SemiBold" Foreground="#E0B46A" Margin="0,0,0,6"/>
+                                <TextBlock Text="• Окно и захват экрана" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Основное окно вызывает SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE) и пытается исключить себя из демонстрации и записи экрана; ошибка вызова не показывается. Окно не отображается в панели задач и Alt+Tab. Это не обход DRM, но такое скрытие может нарушать правила экзаменов, собеседований и записи — используйте только с разрешения."/>
+                                <TextBlock Text="• Click-through и глобальный ввод" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="При запуске окно получает WS_EX_TRANSPARENT | WS_EX_NOACTIVATE: клики и колесо проходят сквозь него, окно не активируется. Ctrl+Shift+Alt+4 переключает этот режим, но сочетание не выведено в окно настроек и сбрасывается при сохранении. Клавиатурные горячие клавиши работают через RegisterHotKey без хука клавиатуры; Ctrl+Alt+колесо обрабатывает отдельный глобальный WH_MOUSE_LL-хук. Кейлоггера нет."/>
+                                <TextBlock Text="• Процесс и права" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Процесс SystemControlPanel виден в диспетчере задач. Приложение запускается с правами asInvoker, не повышает привилегии, не устанавливает драйверы и не внедряется в чужие процессы. Автозапуска и автообновления нет; трей — обычная необязательная иконка."/>
+                                <TextBlock Text="• Сеть, данные и ограничения" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="API-ключ хранится в Windows Credential Manager как SystemControlPanel:DeepSeekApiKey. Запросы идут только на настроенный HTTPS BaseUrl: /chat/completions, /models и нестандартный /v1/tools/asr. В SQLite через DPAPI шифруются только заголовки, тексты, ошибки и миниатюры; метаданные открыты. Полные PNG и WAV не сохраняются, но передаются провайдеру. Режим «оба источника» даёт два независимых канала и возможные дубли; reasoning_content не отображается. Установщика, подписи кода, автообновления и проверки единственного экземпляра нет."/>
                             </StackPanel>
                         </Border>
 
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,14,0,0"
-                                   Text="Данные приложения: %LOCALAPPDATA%\SystemControlPanel (settings.json, history.db, logs). Документация проекта: README.md, docs/ARCHITECTURE.md, docs/USER_GUIDE.md."/>
+                                   Text="Данные приложения: %LOCALAPPDATA%\SystemControlPanel (settings.json, history.db, logs). Документация: README.md в корне репозитория."/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

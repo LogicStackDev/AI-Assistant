@@ -42,6 +42,7 @@ public partial class App : System.Windows.Application
     private HttpClient? _chatHttpClient;
     private HttpClient? _asrHttpClient;
     private GlobalHotkeyManager? _hotkeys;
+    private GlobalMouseWheelService? _mouseWheel;
     private TrayIconService? _tray;
     private DispatcherTimer? _purgeTimer;
     private bool _settingsOpen;
@@ -163,6 +164,10 @@ public partial class App : System.Windows.Application
         _tray.SettingsRequested += (_, _) => OnSettingsRequested(this, EventArgs.Empty);
         _tray.ExitRequested += (_, _) => _ = ExitAsync();
 
+        _mouseWheel = new GlobalMouseWheelService();
+        _mouseWheel.WheelScrolled += OnGlobalMouseWheel;
+        _mouseWheel.Install();
+
         ApplyTrayVisibility();
         _tray.SetListening(_mainViewModel.IsListening);
         ApplyHotkeys(showMessage: true);
@@ -199,6 +204,11 @@ public partial class App : System.Windows.Application
         {
             _tray?.SetListening(_mainViewModel.IsListening);
         }
+    }
+
+    private void OnGlobalMouseWheel(object? sender, GlobalMouseWheelEventArgs e)
+    {
+        _mainWindow?.ScrollChatByWheel(e.Delta);
     }
 
     private void ApplyTrayVisibility()
@@ -478,6 +488,13 @@ public partial class App : System.Windows.Application
                 _hotkeys = null;
             }
 
+            if (_mouseWheel is not null)
+            {
+                _mouseWheel.WheelScrolled -= OnGlobalMouseWheel;
+                _mouseWheel.Dispose();
+                _mouseWheel = null;
+            }
+
             if (_tray is not null)
             {
                 _tray.Dispose();
@@ -557,6 +574,7 @@ public partial class App : System.Windows.Application
         try
         {
             _hotkeys?.Dispose();
+            _mouseWheel?.Dispose();
             _tray?.Dispose();
             _chatHttpClient?.Dispose();
             _asrHttpClient?.Dispose();
