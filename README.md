@@ -1,9 +1,9 @@
 # SystemControlPanel — ИИ-ассистент рабочего стола
 
-![Version](https://img.shields.io/badge/version-1.0.7-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4)
-![Tests](https://img.shields.io/badge/tests-80%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/tests-93%20passed-brightgreen)
 
 Настольное приложение для Windows, которое по команде пользователя отправляет скриншот и/или распознанную речь в ИИ-сервис и показывает ответ в плавающей панели.
 
@@ -12,7 +12,7 @@
 **Стек:** C# / .NET 10, WPF, Windows Forms (`NotifyIcon`), NAudio, SQLite, DPAPI, Serilog, Markdig, CommunityToolkit.Mvvm, xUnit.
 
 > [!IMPORTANT]
-> **Что на самом деле делает окно в v1.0.7.** В `MainWindow.OnSourceInitialized` вызывается `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`: окно пытается исключить себя из программного захвата экрана — демонстрации и записи. Ошибка вызова не показывается пользователю; на неподдерживаемой ОС или при отказе API окно останется видимым. Окно не отображается в панели задач и Alt+Tab (`ShowInTaskbar=False`, `WS_EX_TOOLWINDOW`), а при запуске получает `WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`: клики и колесо мыши проходят сквозь него, и оно не активируется.
+> **Что на самом деле делает окно в v1.1.0.** В `MainWindow.OnSourceInitialized` вызывается `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`: окно пытается исключить себя из программного захвата экрана — демонстрации и записи. Ошибка вызова не показывается пользователю; на неподдерживаемой ОС или при отказе API окно останется видимым. Окно не отображается в панели задач и Alt+Tab (`ShowInTaskbar=False`, `WS_EX_TOOLWINDOW`), а при запуске получает `WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`: клики и колесо мыши проходят сквозь него, и оно не активируется.
 >
 > Поэтому после запуска окно может не реагировать на мышь. По умолчанию `Ctrl+Shift+Alt+4` переключает режим «мышь проходит сквозь окно». В окне настроек для этого сочетания нет поля; оно хранится в `settings.json` как `HotkeyToggleMouse`, но `AppSettings.Clone` не копирует его, поэтому следующее сохранение настроек из UI сбрасывает значение на умолчание.
 >
@@ -70,6 +70,7 @@
 - Срок хранения: 1, 7, 30 или 90 дней либо бессрочно; по умолчанию 30 дней. Устаревшие диалоги удаляются при запуске, раз в сутки во время работы и после сохранения настроек.
 - «Новый» начинает пустой диалог; прежний остаётся в истории. «Очистить контекст» исключает из следующих запросов уже имеющиеся сообщения, но не удаляет их из ленты и истории; при повторном открытии диалога из истории контекст снова собирается из его сообщений.
 - В настройках меняются API-ключ, адрес API, модель, язык ответа, thinking, контекст, системный промпт, горячие клавиши, монитор, режим захвата и его размер, источник и устройства звука, длина сегмента, пауза тишины, порог RMS, автоответ, шаблоны, прозрачность, шрифт, topmost, трей, срок хранения и хранение миниатюр.
+- В «Настройки → О программе» есть блок «Обновления». При открытии настроек приложение запрашивает последний стабильный GitHub Release. Кнопка «Проверить обновления» повторяет запрос, а «Обновить до vX» скачивает `SystemControlPanel.exe` и `SHA256SUMS.txt`, сверяет SHA-256 и запускает установку. Новый exe ждёт выхода старого, сохраняет резервную копию, заменяет `SystemControlPanel.exe` и перезапускает его.
 
 ---
 
@@ -108,11 +109,11 @@
 
 Готовый exe лежит в GitHub Releases:
 
-- [Релиз v1.0.7](https://github.com/LogicStackDev/AI-Assistant/releases/tag/v1.0.7)
-- [SystemControlPanel.exe](https://github.com/LogicStackDev/AI-Assistant/releases/download/v1.0.7/SystemControlPanel.exe)
-- [SHA256SUMS.txt](https://github.com/LogicStackDev/AI-Assistant/releases/download/v1.0.7/SHA256SUMS.txt)
+- [Релиз v1.1.0](https://github.com/LogicStackDev/AI-Assistant/releases/tag/v1.1.0)
+- [SystemControlPanel.exe](https://github.com/LogicStackDev/AI-Assistant/releases/download/v1.1.0/SystemControlPanel.exe)
+- [SHA256SUMS.txt](https://github.com/LogicStackDev/AI-Assistant/releases/download/v1.1.0/SHA256SUMS.txt)
 
-Это автономный `win-x64` файл: устанавливать .NET не требуется, установщика и автоматического обновления нет. Файл не подписан сертификатом, поэтому SmartScreen может показать предупреждение.
+Это автономный `win-x64` файл: устанавливать .NET не требуется, установщика нет. Обновление можно запустить вручную из «Настройки → О программе → Обновления». Файл не подписан сертификатом, поэтому SmartScreen может показать предупреждение.
 
 1. Запустите `SystemControlPanel.exe`.
 2. При первом запуске мастер предложит вставить API-ключ DeepSeek и проверить подключение через `GET /models`. Кнопка «Позже» пропускает проверку, но мастер больше не появится.
@@ -136,7 +137,7 @@ dotnet test SystemControlPanel.Tests\SystemControlPanel.Tests.csproj -c Release
 dotnet run --project SystemControlPanel\SystemControlPanel.csproj -c Release
 ```
 
-На момент версии 1.0.7 проходят все **80 тестов** (0 пропущено, 0 не пройдено).
+На момент версии 1.1.0 проходят все **93 теста** (0 пропущено, 0 не пройдено).
 
 Два теста из `DesktopIntegrationTests` по умолчанию ничего не проверяют и сразу завершаются успешно. Чтобы реально проверить захват основного монитора и запуск WASAPI loopback на рабочем столе:
 
@@ -149,7 +150,7 @@ Remove-Item Env:\SCP_RUN_DESKTOP_TESTS
 **Одиночный exe для релиза:**
 
 ```powershell
-.\scripts\publish-release.ps1 -Runtime win-x64 -Configuration Release -Output artifacts\release\v1.0.7-win-x64
+.\scripts\publish-release.ps1 -Runtime win-x64 -Configuration Release -Output artifacts\release\v1.1.0-win-x64
 ```
 
 Скрипт делает self-contained single-file публикацию с native libraries внутри и сжатием. Результат — один `SystemControlPanel.exe`.
@@ -173,7 +174,7 @@ Remove-Item Env:\SCP_RUN_DESKTOP_TESTS
 - **История:** `%LOCALAPPDATA%\SystemControlPanel\history.db` (SQLite). Через DPAPI в области текущего пользователя шифруются заголовки диалогов, тексты сообщений, тексты ошибок и миниатюры. Идентификаторы, временные метки, роли, статусы, модель, счётчики токенов, размеры вложений и метаданные транскриптов хранятся открыто. Файл истории в целом не зашифрован.
 - **Логи:** `%LOCALAPPDATA%\SystemControlPanel\logs`, Serilog с посуточной ротацией, лимитом 10 МиБ на файл и хранением до пяти файлов. Логи не шифруются. В явных сообщениях нет текста переписки, ключа, аудио и изображений; пишутся события запуска, размеры кадров, источники звука, имена сочетаний клавиш, коды/статусы ошибок и тексты исключений.
 - **Что уходит провайдеру:** системный промпт, последние реплики контекста, текущий текст и при наличии текущее PNG-изображение — на `chat/completions`; WAV-сегменты — на ASR-endpoint. При автоответе распознанный текст уходит в чат. Полный PNG и WAV-сегменты не записываются в `history.db`; они находятся в оперативной памяти и передаются по сети. В историю может сохраняться только зашифрованная миниатюра (до 320 px), если включено её хранение.
-- **Сеть:** отдельной телеметрии, проверки обновлений или обращений к другим серверам в коде нет; запросы идут на настроенный `BaseUrl`.
+- **Сеть:** запросы к ИИ идут на настроенный `BaseUrl`. Для проверки обновлений приложение открывает страницу `github.com/LogicStackDev/AI-Assistant/releases/latest` (она перенаправляет на тег последнего релиза) и загружает файлы только из этого GitHub Release; отдельной телеметрии и проверки обновлений в фоне нет.
 - Приложение не является средством анонимности: провайдер получает содержимое запросов и обрабатывает его по своей политике. Не отправляйте данные, которые нельзя передавать третьим лицам.
 - Запись и расшифровка разговоров допускаются только с согласия участников и в соответствии с применимым законодательством. Пользователь отвечает за соблюдение этих требований и правил площадки, где используется приложение.
 - Удалить локальные данные можно вручную: удалите `%LOCALAPPDATA%\SystemControlPanel` и при необходимости запись `SystemControlPanel:DeepSeekApiKey` в Credential Manager.
@@ -187,7 +188,8 @@ Remove-Item Env:\SCP_RUN_DESKTOP_TESTS
 - **Режим «оба источника»** дублирует распознавание: каналы не смешиваются и не синхронизируются.
 - **Thinking** не показывает рассуждения модели; отображение ограничено итоговым `content` и необязательной статистикой `usage`.
 - **Модели** выбираются из жёстко заданного списка либо из ответа `/models`; вручную ввести отсутствующую в списке модель через UI нельзя. Значение по умолчанию `deepseek-flash` зависит от того, принимает ли его выбранный сервис.
-- **Нет:** установщика/MSI, подписи кода, автообновления, автозапуска, проверки единственного экземпляра, GitHub Actions. Автозапуск и обновления не реализованы в коде.
+- **Обновление приложения:** кнопка в настройках работает только у опубликованного `SystemControlPanel.exe`, когда у пользователя есть права на запись в папку с exe. При запуске из защищённой папки замена завершится ошибкой. Фонового автообновления нет — проверка запускается при открытии настроек и по кнопке.
+- **Нет:** установщика/MSI, подписи кода, автозапуска, проверки единственного экземпляра, GitHub Actions. Фоновое автообновление без действий пользователя не реализовано.
 - **Контекст и история:** «Очистить контекст» не сохраняется как состояние диалога — повторное открытие из истории снова включает его сообщения в контекст.
 - **Аварийные ситуации:** ошибка `SetWindowDisplayAffinity` только пишется в debug-вывод и не сообщается пользователю. Некоторые защищённые окна и DRM-контент могут попасть в скриншот чёрными; обхода такой защиты нет.
 
@@ -200,8 +202,8 @@ Remove-Item Env:\SCP_RUN_DESKTOP_TESTS
 | `SystemControlPanel/` | WPF-приложение: окна, ViewModel, Markdown-контрол, трей, глобальные горячие клавиши, хук колеса мыши, выбор области |
 | `SystemControlPanel.Domain/` | Модели, настройки, шаблоны, интерфейсы, ошибки, фактические `SecurityBoundaries` |
 | `SystemControlPanel.Application/` | Сборка промптов, сегментация и WAV, очередь распознавания, форматирование ошибок, разбор горячих клавиш |
-| `SystemControlPanel.Infrastructure/` | HTTP-клиенты chat/ASR, GDI-захват, WPF PNG-кодирование, NAudio, JSON-настройки, Credential Manager, DPAPI, SQLite |
-| `SystemControlPanel.Tests/` | 80 тестов xUnit, включая два опциональных desktop-теста |
+| `SystemControlPanel.Infrastructure/` | HTTP-клиенты chat/ASR, GitHub-обновления и установка exe, GDI-захват, WPF PNG-кодирование, NAudio, JSON-настройки, Credential Manager, DPAPI, SQLite |
+| `SystemControlPanel.Tests/` | 93 теста xUnit, включая два опциональных desktop-теста |
 | `scripts/publish.ps1` | Self-contained публикация каталогом |
 | `scripts/publish-release.ps1` | Self-contained публикация одним сжатым exe |
 
@@ -211,4 +213,4 @@ Remove-Item Env:\SCP_RUN_DESKTOP_TESTS
 
 SystemControlPanel is a Windows x64 WPF desktop AI client. It sends a screenshot and/or speech transcription to a configurable HTTPS AI service, streams chat replies, optionally answers recognized speech automatically, and keeps a local SQLite conversation history with DPAPI-protected text and thumbnails.
 
-**Notable behavior in v1.0.7:** the main window requests exclusion from screen capture via `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, is absent from the taskbar and Alt+Tab, and starts click-through. Press `Ctrl+Shift+Alt+4` to make it clickable. Context history is trimmed to complete recent exchanges and is shown in the status footer. `Ctrl+Alt+Up/Down` scrolls 33 % of the viewport and the global `Ctrl+Alt+mouse wheel` shortcut scrolls 8 % per notch. Speech segments include a 200 ms pre-roll, pending auto-answers are queued, and the silence timeout is configurable. Defaults remain 110 seconds per segment and two independent audio channels. ASR uses the non-standard endpoint `/v1/tools/asr`. Download the self-contained, unsigned executable from [GitHub Releases](https://github.com/LogicStackDev/AI-Assistant/releases/tag/v1.0.7).
+**Notable behavior in v1.1.0:** the main window requests exclusion from screen capture via `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, is absent from the taskbar and Alt+Tab, and starts click-through. Press `Ctrl+Shift+Alt+4` to make it clickable. Context history is trimmed to complete recent exchanges and is shown in the status footer. `Ctrl+Alt+Up/Down` scrolls 33 % of the viewport and the global `Ctrl+Alt+mouse wheel` shortcut scrolls 8 % per notch. Speech segments include a 200 ms pre-roll, pending auto-answers are queued, and the silence timeout is configurable. Settings → About contains an updater that checks the latest GitHub Release, downloads `SystemControlPanel.exe` plus `SHA256SUMS.txt`, verifies SHA-256 and replaces the running executable via a self-restarting helper. Defaults remain 110 seconds per segment and two independent audio channels. ASR uses the non-standard endpoint `/v1/tools/asr`. Download the self-contained, unsigned executable from [GitHub Releases](https://github.com/LogicStackDev/AI-Assistant/releases/tag/v1.1.0).

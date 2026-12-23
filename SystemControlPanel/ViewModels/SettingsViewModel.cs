@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -17,6 +20,7 @@ using SystemControlPanel.Domain.Models;
 using SystemControlPanel.Domain.Settings;
 using SystemControlPanel.Domain.Templates;
 using SystemControlPanel.Infrastructure.Ai;
+using SystemControlPanel.Infrastructure.Updates;
 
 namespace SystemControlPanel.ViewModels;
 
@@ -61,6 +65,8 @@ public sealed class SettingsViewModel : ObservableObject
     private readonly ISecretStore _secrets;
     private readonly IAiProvider _aiProvider;
     private readonly DeepSeekEndpoint _endpoint;
+    private readonly IUpdateService _updates;
+    private readonly Version _currentVersion;
 
     private string _newApiKey = string.Empty;
     private string _validationMessage = string.Empty;
@@ -74,6 +80,11 @@ public sealed class SettingsViewModel : ObservableObject
     private string _templateMessage = string.Empty;
     private DeviceChoice? _selectedLoopbackDevice;
     private DeviceChoice? _selectedMicrophoneDevice;
+    private AppReleaseInfo? _availableUpdate;
+    private bool _isCheckingUpdates;
+    private bool _isInstallingUpdate;
+    private string _updateStatusText = "Проверка обновлений ещё не выполнялась.";
+    private double _updateProgress;
 
     public SettingsViewModel(
         AppSettings draft,
@@ -81,7 +92,9 @@ public sealed class SettingsViewModel : ObservableObject
         IAiProvider aiProvider,
         DeepSeekEndpoint endpoint,
         IAudioCaptureService audioCapture,
-        IScreenCapture screenCapture)
+        IScreenCapture screenCapture,
+        IUpdateService? updateService = null,
+        Version? currentVersion = null)
     {
         Settings = draft ?? throw new ArgumentNullException(nameof(draft));
         _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
@@ -89,6 +102,8 @@ public sealed class SettingsViewModel : ObservableObject
         _endpoint = endpoint ?? throw new ArgumentNullException(nameof(endpoint));
         ArgumentNullException.ThrowIfNull(audioCapture);
         ArgumentNullException.ThrowIfNull(screenCapture);
+        _currentVersion = currentVersion ?? typeof(SettingsViewModel).Assembly.GetName().Version ?? new Version(0, 0);
+        _updates = updateService ?? new GitHubUpdateService(currentVersion: _currentVersion);
 
         CaptureModes =
         [
@@ -199,6 +214,8 @@ public sealed class SettingsViewModel : ObservableObject
         RefreshKeyStatus();
 
         CheckConnectionCommand = new AsyncRelayCommand(CheckConnectionAsync, () => !IsChecking);
+        CheckUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync, () => CanCheckForUpdates);
+        InstallUpdateCommand = new AsyncRelayCommand(InstallUpdateAsync, () => CanInstallUpdate);
         SaveCommand = new RelayCommand(Save);
         DeleteKeyCommand = new RelayCommand(DeleteKey);
         AddTemplateCommand = new RelayCommand(AddTemplate);
@@ -234,6 +251,8 @@ public sealed class SettingsViewModel : ObservableObject
     public ObservableCollection<TemplateItemViewModel> Templates { get; }
 
     public IAsyncRelayCommand CheckConnectionCommand { get; }
+    public IAsyncRelayCommand CheckUpdatesCommand { get; }
+    public IAsyncRelayCommand InstallUpdateCommand { get; }
     public IRelayCommand SaveCommand { get; }
     public IRelayCommand DeleteKeyCommand { get; }
     public IRelayCommand AddTemplateCommand { get; }
@@ -241,6 +260,57 @@ public sealed class SettingsViewModel : ObservableObject
     public IRelayCommand DeleteTemplateCommand { get; }
 
     public event EventHandler? Saved;
+    public event EventHandler? UpdateReadyToRestart;
+
+    // --- Обновления ------------------------------------------------------------
+    public string AppVersionText =>
+        $"Версия {GitHubUpdateService.FormatVersion(_currentVersion)} · C# / .NET 10 / WPF · DeepSeek API (чат, vision, ASR) · Windows 11 x64";
+
+    public string UpdateStatusText
+    {
+        get => _updateStatusText;
+        private set => SetProperty(ref _updateStatusText, value);
+    }
+
+    public double UpdateProgress
+    {
+        get => _updateProgress;
+        private set => SetProperty(ref _updateProgress, Math.Clamp(value, 0, 100));
+    }
+
+    public Visibility UpdateProgressVisibility => _isInstallingUpdate ? Visibility.Visible : Visibility.Collapsed;
+
+    public string UpdateButtonText => _availableUpdate is null ? "Обновить" : $"Обновить до {_availableUpdate.TagName}";
+
+    public bool IsCheckingUpdates
+    {
+        get => _isCheckingUpdates;
+        private set
+        {
+            if (SetProperty(ref _isCheckingUpdates, value))
+            {
+                RefreshUpdateCommandStates();
+            }
+        }
+    }
+
+    public bool IsInstallingUpdate
+    {
+        get => _isInstallingUpdate;
+        private set
+        {
+            if (SetProperty(ref _isInstallingUpdate, value))
+            {
+                OnPropertyChanged(nameof(UpdateProgressVisibility));
+                RefreshUpdateCommandStates();
+            }
+        }
+    }
+
+    private bool CanCheckForUpdates => !_isCheckingUpdates && !_isInstallingUpdate;
+
+    private bool CanInstallUpdate =>
+        _availableUpdate is not null && !_isCheckingUpdates && !_isInstallingUpdate;
 
     // --- Ключ API --------------------------------------------------------------
     public string NewApiKey
@@ -519,6 +589,96 @@ public sealed class SettingsViewModel : ObservableObject
         {
             ValidationMessage = "Не удалось удалить ключ API: " + ex.Message;
         }
+    }
+
+    public async Task CheckForUpdatesAsync()
+    {
+        if (!CanCheckForUpdates)
+        {
+            return;
+        }
+
+        IsCheckingUpdates = true;
+        _availableUpdate = null;
+        UpdateStatusText = "Проверяю наличие обновлений…";
+        try
+        {
+            var release = await _updates.CheckForUpdateAsync().ConfigureAwait(true);
+            if (release is null)
+            {
+                UpdateStatusText = $"Установлена последняя версия ({GitHubUpdateService.FormatVersion(_currentVersion)}).";
+            }
+            else
+            {
+                _availableUpdate = release;
+                UpdateStatusText =
+                    $"Доступно обновление {release.TagName}. Текущая версия: {GitHubUpdateService.FormatVersion(_currentVersion)}.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatusText = "Не удалось проверить обновления: GitHub не ответил вовремя.";
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText = "Не удалось проверить обновления: " + ToUpdateErrorText(ex);
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+        }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        var release = _availableUpdate;
+        if (release is null || !CanInstallUpdate)
+        {
+            return;
+        }
+
+        IsInstallingUpdate = true;
+        UpdateProgress = 0;
+        UpdateStatusText = $"Скачиваю {release.TagName}…";
+        try
+        {
+            var progress = new Progress<double>(value => UpdateProgress = value);
+            var downloadedExe = await _updates.DownloadUpdateAsync(release, progress).ConfigureAwait(true);
+            UpdateProgress = 100;
+            UpdateStatusText = "Обновление загружено и проверено. Перезапускаю приложение…";
+            _updates.BeginInstall(downloadedExe);
+            UpdateReadyToRestart?.Invoke(this, EventArgs.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatusText = "Не удалось скачать обновление: загрузка превысила допустимое время.";
+            IsInstallingUpdate = false;
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText = "Не удалось установить обновление: " + ToUpdateErrorText(ex);
+            IsInstallingUpdate = false;
+        }
+    }
+
+    private void RefreshUpdateCommandStates()
+    {
+        CheckUpdatesCommand.NotifyCanExecuteChanged();
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(UpdateButtonText));
+    }
+
+    private static string ToUpdateErrorText(Exception exception)
+    {
+        return exception switch
+        {
+            HttpRequestException => "нет связи с GitHub или запрос отклонён.",
+            InvalidDataException => exception.Message,
+            JsonException => "GitHub вернул неожиданный ответ.",
+            IOException => "ошибка файловой системы: " + exception.Message,
+            UnauthorizedAccessException => "нет прав на запись в папку обновления или приложения.",
+            _ => exception.Message,
+        };
     }
 
     private async Task CheckConnectionAsync()

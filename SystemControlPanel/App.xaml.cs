@@ -16,6 +16,7 @@ using SystemControlPanel.Infrastructure.Ai;
 using SystemControlPanel.Infrastructure.Audio;
 using SystemControlPanel.Infrastructure.Capture;
 using SystemControlPanel.Infrastructure.Persistence;
+using SystemControlPanel.Infrastructure.Updates;
 using SystemControlPanel.Services;
 using SystemControlPanel.ViewModels;
 using SystemControlPanel.Views;
@@ -39,6 +40,7 @@ public partial class App : System.Windows.Application
     private IScreenCapture? _screenCapture;
     private TranscriptionQueue? _transcriptions;
     private DeepSeekEndpoint? _endpoint;
+    private IUpdateService? _updateService;
     private HttpClient? _chatHttpClient;
     private HttpClient? _asrHttpClient;
     private GlobalHotkeyManager? _hotkeys;
@@ -52,6 +54,12 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (UpdateInstaller.IsApplyInvocation(e.Args))
+        {
+            await ApplyUpdateAndShutdownAsync(e.Args).ConfigureAwait(true);
+            return;
+        }
+
         ConfigureLogging();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
@@ -69,6 +77,31 @@ public partial class App : System.Windows.Application
                 "ИИ-ассистент", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    private async Task ApplyUpdateAndShutdownAsync(string[] args)
+    {
+        UpdateInstallResult result;
+        try
+        {
+            result = await UpdateInstaller.RunAsync(args).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            result = new UpdateInstallResult(false, ex.Message);
+        }
+
+        if (!result.Success)
+        {
+            MessageBox.Show(
+                "Не удалось установить обновление.\n\n" + result.ErrorMessage +
+                "\n\nЗапустите SystemControlPanel.exe вручную.",
+                "Обновление",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
+        Shutdown(result.Success ? 0 : 1);
     }
 
     private static void ConfigureLogging()
@@ -96,6 +129,7 @@ public partial class App : System.Windows.Application
         _runtime = new RuntimeSettings(settings);
 
         _endpoint = new DeepSeekEndpoint();
+        _updateService = new GitHubUpdateService(currentVersion: typeof(App).Assembly.GetName().Version);
         if (DeepSeekEndpoint.TryValidate(settings.BaseUrl, out var normalizedUrl, out _))
         {
             _endpoint.BaseUrl = normalizedUrl;
@@ -326,11 +360,32 @@ public partial class App : System.Windows.Application
         try
         {
             var draft = _runtime.Current.Clone();
-            var viewModel = new SettingsViewModel(draft, _secrets, _aiProvider, _endpoint, _audioCapture, _screenCapture);
+            var viewModel = new SettingsViewModel(draft, _secrets, _aiProvider, _endpoint, _audioCapture, _screenCapture, _updateService);
+            var restartForUpdate = false;
+            var settingsOpen = true;
             viewModel.Saved += async (_, _) => await ApplySavedSettingsAsync(viewModel.Settings).ConfigureAwait(true);
             var window = new SettingsWindow(viewModel) { Owner = _mainWindow };
+            viewModel.UpdateReadyToRestart += (_, _) =>
+            {
+                if (settingsOpen)
+                {
+                    restartForUpdate = true;
+                    window.Close();
+                }
+                else
+                {
+                    _ = ExitAsync();
+                }
+            };
+            _ = viewModel.CheckForUpdatesAsync();
             window.ShowDialog();
+            settingsOpen = false;
             _mainViewModel?.OnSettingsChanged();
+            if (restartForUpdate)
+            {
+                _ = ExitAsync();
+                return;
+            }
         }
         catch (Exception ex)
         {

@@ -289,9 +289,27 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,12,18,14">
                     <StackPanel MaxWidth="600" HorizontalAlignment="Left">
                         <TextBlock Text="ИИ-ассистент рабочего стола" Style="{StaticResource SectionTitleStyle}" FontSize="16"/>
-                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Версия 1.0.7 · C# / .NET 10 / WPF · DeepSeek API (чат, vision, ASR) · Windows 11 x64"/>
+                        <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding AppVersionText}"/>
                         <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
                                    Text="Ассистент по явной команде пользователя прикрепляет скриншот и/или распознаёт системный звук и микрофон, отправляет данные в DeepSeek API и показывает ответ. Это не автономный агент: приложение не управляет компьютером, не перехватывает клавиатуру и не захватывает экран или звук без команды. Данные обрабатываются внешним сервисом по его политике конфиденциальности."/>
+
+                        <Border Background="#1B242F" BorderBrush="#2F3C4F" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Обновления" FontSize="12.5" FontWeight="SemiBold" Foreground="#D8DFE9"/>
+                                <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource HintTextStyle}" Margin="0,4,0,0"/>
+                                <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding UpdateProgress, Mode=OneWay}"
+                                             Visibility="{Binding UpdateProgressVisibility}" Foreground="{StaticResource BlueBrush}"
+                                             Background="#0E141D" BorderThickness="0" Margin="0,8,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}"
+                                            Style="{StaticResource GhostButtonStyle}" Padding="12,5"/>
+                                    <Button Content="{Binding UpdateButtonText}" Command="{Binding InstallUpdateCommand}"
+                                            Style="{StaticResource PrimaryButtonStyle}" Padding="14,5" Margin="8,0,0,0"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,6,0,0"
+                                           Text="Проверка идёт через GitHub Releases. Новый exe скачивается в папку обновления, сверяется с SHA256SUMS.txt и после подтверждения заменяет текущий файл с перезапуском приложения."/>
+                            </StackPanel>
+                        </Border>
 
                         <Border Background="#2A2214" BorderBrush="#5A451C" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,16,0,0">
                             <StackPanel>
@@ -301,9 +319,9 @@
                                 <TextBlock Text="• Click-through и глобальный ввод" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
                                 <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="При запуске окно получает WS_EX_TRANSPARENT | WS_EX_NOACTIVATE: клики и колесо проходят сквозь него, окно не активируется. Ctrl+Shift+Alt+4 переключает этот режим, но сочетание не выведено в окно настроек и сбрасывается при сохранении. Клавиатурные горячие клавиши работают через RegisterHotKey без хука клавиатуры; Ctrl+Alt+колесо обрабатывает отдельный глобальный WH_MOUSE_LL-хук. Кейлоггера нет."/>
                                 <TextBlock Text="• Процесс и права" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
-                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Процесс SystemControlPanel виден в диспетчере задач. Приложение запускается с правами asInvoker, не повышает привилегии, не устанавливает драйверы и не внедряется в чужие процессы. Автозапуска и автообновления нет; трей — обычная необязательная иконка."/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="Процесс SystemControlPanel виден в диспетчере задач. Приложение запускается с правами asInvoker, не повышает привилегии, не устанавливает драйверы и не внедряется в чужие процессы. Автозапуска нет; трей — обычная необязательная иконка."/>
                                 <TextBlock Text="• Сеть, данные и ограничения" FontWeight="SemiBold" Foreground="#DDB06A" FontSize="11.5" Margin="0,8,0,0"/>
-                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="API-ключ хранится в Windows Credential Manager как SystemControlPanel:DeepSeekApiKey. Запросы идут только на настроенный HTTPS BaseUrl: /chat/completions, /models и нестандартный /v1/tools/asr. В SQLite через DPAPI шифруются только заголовки, тексты, ошибки и миниатюры; метаданные открыты. Полные PNG и WAV не сохраняются, но передаются провайдеру. Режим «оба источника» даёт два независимых канала и возможные дубли; reasoning_content не отображается. Установщика, подписи кода, автообновления и проверки единственного экземпляра нет."/>
+                                <TextBlock Style="{StaticResource HintTextStyle}" Foreground="#B7BEC9" Text="API-ключ хранится в Windows Credential Manager как SystemControlPanel:DeepSeekApiKey. Запросы идут только на настроенный HTTPS BaseUrl: /chat/completions, /models и нестандартный /v1/tools/asr. В SQLite через DPAPI шифруются только заголовки, тексты, ошибки и миниатюры; метаданные открыты. Полные PNG и WAV не сохраняются, но передаются провайдеру. Режим «оба источника» даёт два независимых канала и возможные дубли; reasoning_content не отображается. Обновление запускается вручную из этого раздела: проверяется GitHub Releases, exe сверяется с SHA256SUMS.txt и заменяет текущий файл. Фонового автообновления, установщика, подписи кода и проверки единственного экземпляра нет."/>
                             </StackPanel>
                         </Border>
 
